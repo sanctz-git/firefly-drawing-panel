@@ -10,7 +10,7 @@ DEFAULT_PORT = 8188
 PORTABLE = 'ComfyUI_windows_portable'
 
 
-def _settings(notes):
+def _settings(notes, strict=False):
     try:
         with (HERE / CONFIG).open('rb') as stream:
             data = stream.read(8193)
@@ -22,12 +22,16 @@ def _settings(notes):
     except FileNotFoundError:
         data = {}
     except (ValueError, OSError, RecursionError):
+        if strict:
+            raise ValueError(f'{CONFIG} 读取失败，请检查 UTF-8 JSON 格式及文件大小。')
         notes.append(f'{CONFIG} 读取失败，已使用自动检测。请检查 UTF-8 JSON 格式及文件大小（最多 8 KB）。')
         data = {}
     if data.keys() - {'root', 'output', 'port'}:
         notes.append(f'{CONFIG} 中仅支持 root、output 和 port，其余设置已忽略。')
     value = data.get('port', DEFAULT_PORT)
     if type(value) is not int or not 1 <= value <= 65535:
+        if strict:
+            raise ValueError(f'{CONFIG} 的 port 必须是 1–65535 的整数。')
         notes.append(f'port 需为 1–65535 的整数，已使用 {DEFAULT_PORT}。')
         value = DEFAULT_PORT
     data['port'] = value
@@ -105,15 +109,22 @@ def _find_root(locations):
     return None
 
 
+def interpreter(root):
+    for candidate in (root.parent / 'python_embeded/python.exe', root.parent / 'python_embedded/python.exe',
+                      root / '.venv/Scripts/python.exe', root / 'venv/Scripts/python.exe'):
+        if _exists(candidate):
+            return candidate
+    return None
+
+
 def _python(root, notes):
     actual = Path(sys.executable)
     if root:
-        for directory in ('python_embeded', 'python_embedded'):
-            candidate = root.parent / directory / 'python.exe'
-            if _exists(candidate):
-                if candidate != actual:
-                    notes.append(f'面板当前使用 {actual}，可通过 FIREFLY_PYTHON 指定解释器。')
-                return candidate
+        candidate = _absolute(os.environ.get('FIREFLY_COMFY_PYTHON')) or interpreter(root)
+        if candidate:
+            if candidate != actual:
+                notes.append(f'面板当前使用 {actual}，可通过 FIREFLY_PYTHON 指定解释器。')
+            return candidate
     notes.append('未识别便携 Python，显示面板当前解释器。')
     return actual
 
