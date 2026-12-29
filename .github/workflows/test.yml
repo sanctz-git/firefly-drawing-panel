@@ -12,16 +12,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
-        python: ['3.9', '3.13']
+        # Python 3.9.25 has an x64 build for Ubuntu 24.04 in actions/python-versions.
+        os: [windows-latest, ubuntu-24.04]
+        python: ['3.9', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Test isolated loopback service, paths and workflows
         run: python -I -B -S -X utf8 -m unittest discover -s tests -v
+      - name: Check optional installer and worker without downloading models
+        run: python -I -B -S -c "import ast, pathlib; [ast.parse(p.read_text(encoding='utf-8')) for p in pathlib.Path('.').glob('*.py')]"
       - name: Check browser script syntax
         run: node --check web/app.js
