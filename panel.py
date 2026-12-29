@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import re
+import select
+import socket
 import sys
 import threading
 import time
@@ -15,10 +17,11 @@ import webbrowser
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import firefly_paths
-from firefly_models import Problem, graph, inspect_models
+import firefly_translation
+from firefly_models import Problem, SIZES, SIZE_LIMITS, graph, inspect_models
 from firefly_state import Conflict, Store, identifier, output_file, parameters
 
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 HOST = '127.0.0.1'
 COMFY = firefly_paths.port()
 WEB = HERE / 'web'
@@ -239,6 +242,14 @@ class Panel(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+    def disconnected(self):
+        # A superseded preview aborts fetch. Stop its worker and free the CPU slot.
+        try:
+            readable = select.select([self.connection], [], [], 0)[0]
+            return bool(readable) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
+
     def reply(self, data, mime='application/json; charset=utf-8', code=200):
         if not isinstance(data,bytes):
             data = json.dumps(data, ensure_ascii=True).encode()
@@ -286,7 +297,7 @@ class Panel(BaseHTTPRequestHandler):
             if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
                 raise Problem('请求长度无效。')
             n = int(self.headers['Content-Length'])
-            if not 2 <= n <= 65536:
+            if not 2 <= n <= 131072:
                 raise Problem('请求长度无效。')
             data = json.loads(self.rfile.read(n))
             if not isinstance(data, dict):
@@ -297,7 +308,10 @@ class Panel(BaseHTTPRequestHandler):
                 except Problem as exc:
                     return self.reply(dict(locations(), error=str(exc)), code=400)
             if self.path == '/state' and not data:
-                return self.reply(store.snapshot())
+                return self.reply(dict(store.snapshot(), sizes=SIZES, sizeLimits=SIZE_LIMITS,
+                                       translation=firefly_translation.status()))
+            if self.path == '/translate' and set(data) == {'positive', 'negative'}:
+                return self.reply(firefly_translation.translate(**data, cancelled=self.disconnected))
             if self.path == '/draft' and set(data) == {'p', 'revision'}:
                 return self.reply(store.edit(**data))
             if self.path == '/privacy' and set(data) == {'enabled', 'clear', 'revision'}:

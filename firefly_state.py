@@ -10,6 +10,7 @@ import time
 import uuid
 
 from firefly_models import Problem, validate
+from firefly_translation import needs_translation
 
 
 class Conflict(Problem):
@@ -33,7 +34,21 @@ def parameters(p, draft=False):
         raise Problem('请检查参数和随机种子设置。')
     values = dict(p)
     values.pop('auto', None)
-    validate(values, draft=draft)
+    custom = values.pop('custom', False)
+    enabled = values.pop('translate', False)  # v1.1.0 records used the original strings.
+    preview = values.pop('translated', None)
+    if type(custom) is not bool or type(enabled) is not bool:
+        raise Problem('自定义尺寸和翻译开关必须为布尔值。')
+    validate(values, draft=draft, custom=custom)
+    needed = enabled and any(needs_translation(values[k]) for k in ('positive', 'negative'))
+    if preview is not None:
+        if not needed or not isinstance(preview, dict) or set(preview) != {'positive', 'negative'}:
+            raise Problem('翻译预览与当前设置不符，请重新翻译。')
+        # Both fields are editable. Persist the originals alongside the exact text sent to CLIP.
+        values.update(preview)
+        validate(values, draft=draft, custom=custom)
+    elif needed and not draft:
+        raise Problem('请先确认英文预览，或关闭翻译后使用原文。')
     return values
 
 
