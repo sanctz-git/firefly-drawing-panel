@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+.firefly-*/
+*.log
+.DS_Store
+Thumbs.db
+output/
+outputs/
+downloads/
