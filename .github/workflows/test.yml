@@ -27,4 +27,7 @@ jobs:
       - name: Check optional installer and worker without downloading models
         run: python -I -B -S -c "import ast, pathlib; [ast.parse(p.read_text(encoding='utf-8')) for p in pathlib.Path('.').glob('*.py')]"
       - name: Check browser script syntax
-        run: node --check web/app.js
+        run: |
+          node --check web/app.js
+          node --check web/queue.js
+          node --check web/gallery.js
