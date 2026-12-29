@@ -8,7 +8,7 @@ def infer(segments):
     import ctranslate2
     import sentencepiece
 
-    base = Path(__file__).resolve().parent / '.firefly-translation' / 'zh_en'
+    base = Path(sys.prefix).parent / 'zh_en'
     tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(base / 'sentencepiece.model'))
     translator = ctranslate2.Translator(str(base / 'model'), device='cpu', compute_type='int8',
                                         inter_threads=1, intra_threads=2)

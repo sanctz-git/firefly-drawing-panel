@@ -36,6 +36,25 @@ def unpack(archive, target):
                 shutil.copyfileobj(src, out)
 
 
+def reuse():
+    sys.path.insert(0, str(HERE))
+    import firefly_translation as tr
+    if not tr.previous_available():
+        raise ValueError('找不到完整、可直接访问的同级 1.1.1 翻译环境。')
+    if tr.complete(BASE, tr.PYTHON):
+        print('当前版本已安装独立翻译环境。')
+        return
+    tmp = BASE / 'tmp'
+    tmp.mkdir(parents=True, exist_ok=True)
+    sample = subprocess.run([str(tr.PREVIOUS / tr.EXECUTABLE), '-I', '-B', '-X', 'utf8',
+                             str(HERE / 'translation_worker.py')], env=dict(os.environ, TMP=str(tmp), TEMP=str(tmp)),
+                            input=json.dumps(['一只白猫']).encode(), capture_output=True, timeout=55, check=True)
+    if 'cat' not in json.loads(sample.stdout)[0].lower():
+        raise ValueError('旧环境翻译自检未通过。')
+    tr.REUSE.write_text(str(tr.PREVIOUS), encoding='utf-8')
+    print('已验证并复用 1.1.1 的翻译环境，无需下载。请刷新面板。')
+
+
 def main():
     if not (3, 10) <= sys.version_info[:2] <= (3, 13) or sys.maxsize < 2**32:
         raise ValueError('请用 64 位标准 Python 3.10–3.13，建议 3.12。')
@@ -62,6 +81,9 @@ def main():
                     '--index-url', 'https://pypi.org/simple', 'ctranslate2==4.6.0',
                     'sentencepiece==0.2.1', 'setuptools==80.9.0'], check=True)
     archive = BASE / (NAME + '.argosmodel')
+    cached = HERE.parent / 'FireflyDrawingPanel-1.1.1' / BASE.name / archive.name
+    if not archive.is_file() and cached.is_file() and cached.resolve() == cached:
+        archive = cached  # unpack() verifies size and SHA-256 before extracting.
     if not archive.is_file():
         print('正在从 Argos 下载中英模型（约 75 MB）…', flush=True)
         part = tmp / 'model.part'
@@ -91,7 +113,7 @@ def main():
 
 if __name__ == '__main__':
     try:
-        main()
+        reuse() if sys.argv[1:] == ['--reuse'] else main()
     except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         print('安装未完成，请检查网络、标准 Python 和目录权限。英文绘图仍可使用。', exc)
         sys.exit(1)

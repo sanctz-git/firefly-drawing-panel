@@ -55,10 +55,10 @@ class Translation(unittest.TestCase):
                     tr.translate(bad, '')
 
     def test_missing_and_timeout(self):
-        with patch.object(tr, 'PYTHON', ROOT / 'missing-translation-test.exe'):
+        with patch.object(tr, 'environment', return_value=None):
             with self.assertRaisesRegex(Problem, 'Install_Translation.cmd'):
                 tr.translate('白猫', '')
-        with patch.object(tr, 'status', return_value={'ready': True}):
+        with patch.object(tr, 'environment', return_value=tr.PYTHON):
             with patch.object(subprocess, 'Popen') as launch, patch.object(tr.time, 'monotonic', side_effect=[0, 0, 51]):
                 proc = launch.return_value.__enter__.return_value
                 proc.poll.return_value = None
@@ -71,7 +71,7 @@ class Translation(unittest.TestCase):
                     tr.translate('白猫', '')
 
     def test_disconnect_releases_worker_and_lock(self):
-        with patch.object(tr, 'status', return_value={'ready': True}), patch.object(subprocess, 'Popen') as launch:
+        with patch.object(tr, 'environment', return_value=tr.PYTHON), patch.object(subprocess, 'Popen') as launch:
             with self.assertRaises(ConnectionAbortedError):
                 tr.translate('白猫', '', cancelled=lambda: True)
             launch.assert_not_called()
@@ -84,7 +84,7 @@ class Translation(unittest.TestCase):
             self.assertFalse(tr.LOCK.locked())
 
     def test_worker_uses_stdin_and_no_shell(self):
-        with patch.object(tr, 'status', return_value={'ready': True}):
+        with patch.object(tr, 'environment', return_value=tr.PYTHON):
             with patch.object(subprocess, 'Popen') as run:
                 proc = run.return_value.__enter__.return_value
                 proc.returncode = 0

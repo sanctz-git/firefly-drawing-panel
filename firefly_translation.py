@@ -11,7 +11,10 @@ from firefly_models import Problem
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE / '.firefly-translation'
-PYTHON = BASE / ('venv/Scripts/python.exe' if os.name == 'nt' else 'venv/bin/python')
+PREVIOUS = HERE.parent / 'FireflyDrawingPanel-1.1.1' / '.firefly-translation'
+EXECUTABLE = 'venv/Scripts/python.exe' if os.name == 'nt' else 'venv/bin/python'
+PYTHON = BASE / EXECUTABLE
+REUSE = BASE / 'reuse-1.1.1'
 LOCK = threading.Lock()
 HAN = r'[\u3400-\u9fff\uf900-\ufaff]'
 CHINESE = re.compile(HAN)
@@ -29,15 +32,42 @@ def needs_translation(text):
     return any(m['text'] for m in PARTS.finditer(text))
 
 
-def status():
+def complete(base, python):
     try:
-        ready = (PYTHON.is_file() and (BASE / 'ready').read_bytes() == b'translate-zh_en-1_9'
-                 and (BASE / 'zh_en/model/model.bin').is_file()
-                 and (BASE / 'zh_en/sentencepiece.model').is_file())
+        return (python.is_file() and (base / 'ready').read_bytes() == b'translate-zh_en-1_9'
+                and all((base / 'zh_en' / name).is_file() for name in
+                        ('model/model.bin', 'model/config.json', 'model/shared_vocabulary.json', 'sentencepiece.model')))
     except OSError:
-        ready = False
-    return {'ready': ready, 'message': '本机离线翻译已安装。' if ready else
-            '未安装离线翻译。请运行 Install_Translation.cmd 后刷新，或关闭翻译使用原文。'}
+        return False
+
+
+def previous_available():
+    # Never run a sibling executable just because a directory happens to exist.
+    try:
+        py = PREVIOUS / EXECUTABLE
+        return (os.name == 'nt' and py.resolve() == py and PREVIOUS.parent.resolve() == PREVIOUS.parent
+                and (PREVIOUS.parent / 'VERSION').read_text(encoding='ascii').strip() == '1.1.1'
+                and (PREVIOUS / 'venv/pyvenv.cfg').is_file() and complete(PREVIOUS, py))
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
+def environment():
+    if complete(BASE, PYTHON):
+        return PYTHON
+    try:
+        if REUSE.read_text(encoding='utf-8') == str(PREVIOUS) and previous_available():
+            return PREVIOUS / EXECUTABLE
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def status():
+    python = environment()
+    if python:
+        return {'ready': True, 'message': '正在复用 1.1.1 的离线翻译环境。' if python != PYTHON else '本机离线翻译已安装。'}
+    return {'ready': False, 'message': '未安装离线翻译。请运行 Install_Translation.cmd 后刷新，或关闭翻译使用原文。'}
 
 
 def _communicate(proc, payload, cancelled):
@@ -62,9 +92,9 @@ def _communicate(proc, payload, cancelled):
 
 
 def infer(segments, cancelled=None):
-    info = status()
-    if not info['ready']:
-        raise Problem(info['message'])
+    python = environment()
+    if not python:
+        raise Problem(status()['message'])
     deadline = time.monotonic() + 6
     while not LOCK.acquire(timeout=0.2):
         if cancelled and cancelled():
@@ -77,7 +107,7 @@ def infer(segments, cancelled=None):
         # Never put prompts in command lines, temporary files or error logs.
         tmp = str(BASE / 'tmp')
         env = dict(os.environ, TMP=tmp, TEMP=tmp, TMPDIR=tmp, OMP_NUM_THREADS='2', CUDA_VISIBLE_DEVICES='')
-        args = [str(PYTHON), '-I', '-B', '-X', 'utf8', str(HERE / 'translation_worker.py')]
+        args = [str(python), '-I', '-B', '-X', 'utf8', str(HERE / 'translation_worker.py')]
         payload = json.dumps(segments, ensure_ascii=False).encode()
         with subprocess.Popen(args, cwd=HERE, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as proc:
