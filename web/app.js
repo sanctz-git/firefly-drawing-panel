@@ -14,6 +14,7 @@ const labels={portrait:'竖版插画',wide:'桌面壁纸',chibi:'Q 版透明'};
 let preset='portrait', health=null, checking=false, checkTimer, reconnects=0;
 let enabled=false, revision=null, stale=false, savingPrivacy=false;
 let active=null, busy=false, resumeAction=null;
+let queued=false, artVersion=null, recentSeq=0;
 let selected=null, activeUrl='', activeBlob=null, records=[];
 const modelHint=$('modelHint').textContent;
 
@@ -59,10 +60,11 @@ function available(){
   $('reuse').disabled=blocked || !selected;
   const note=issue();
   const reason=note||sizeProblem()||translationProblem();
-  $('run').disabled=blocked || busy || checking || !!reason;
+  $('run').disabled=blocked || busy || checking || queued || !!reason;
   $('run').classList.toggle('busy',busy);
   $('run').querySelector('span').textContent=busy?$('state').textContent:'开始绘图';
-  $('notice').textContent=checking || busy?'':reason;
+  $('notice').textContent=checking || busy?'':reason || (queued?'已有任务，请使用「加入队列」继续添加。':'');
+  window.tasks?.available();
   $('modelHint').textContent=health && !stale && note?note:modelHint;
   $('modelHint').classList.toggle('attention',!!health && !stale && !!note);
   $('cutRow').hidden=preset!=='chibi';
@@ -284,7 +286,7 @@ function select(p,force=false){
   $('ratio').value=samples[p][0];
   reloadSizes();
   if(replace) $('pos').value=samples[p][1];
-  $('format').textContent=p==='chibi'?'透明 PNG · 单张':'PNG · 单张';
+  $('format').textContent=p==='chibi'?'透明 PNG · 逐张输出':'PNG · 逐张输出';
   sync(); available();
 }
 function reset(){
@@ -336,8 +338,10 @@ function warning(data){
   $('warning').textContent=data.warning||'';
 }
 function conflict(err){
-  if(err.status!==409) return;
+  if(err.status!==409 || stale) return;
+  finish('请刷新页面');
   stale=true;
+  clearWorkspace();
   dirty=false;
   clearTimeout(saveTimer);
   renderHistory([]);
@@ -380,9 +384,22 @@ function flush(){
   return saveChain;
 }
 
+function clearWorkspace(){
+  ++recentSeq;
+  queued=false;
+  artVersion=null;
+  window.tasks?.clear();
+  window.gallery?.clear();
+  $('zoom').close();
+  $('downloadNote').close();
+  $('message').close();
+  $('problem').textContent=$('reason').textContent='';
+}
+
 function privacy(clear){
+  if(queued) return message('请先完成当前任务，或移除尚未提交的队列项。');
   if(busy || savingPrivacy || stale) return;
-  $('policy').textContent=clear?'将清除本面板的草稿和生成历史，并恢复默认参数。当前保存偏好保持不变。':
+  $('policy').textContent=clear?'将清除本面板的草稿、失败记录和全部画廊记录（含收藏与隐藏），并恢复默认参数。当前保存偏好保持不变。':
     enabled?'当前已开启本地保存。关闭后会清除已有记录并恢复默认参数，新任务和历史仅保留到本次面板进程结束。':
     '当前已关闭本地保存。开启后会清除本次会话历史，并从当前草稿开始保存。';
   $('apply').textContent=clear?'清除记录':enabled?'关闭并清除':'开启保存';
@@ -396,6 +413,7 @@ function privacy(clear){
     try{
       await saveChain;
       const data=await request('privacy',{enabled:clear?enabled:!enabled,clear,revision});
+      clearWorkspace();
       enabled=data.enabled;
       revision=data.revision;
       dirty=false;
@@ -412,6 +430,8 @@ function privacy(clear){
       savingPrivacy=false;
       available();
     }
+    window.tasks.refresh();
+    window.gallery.refresh();
     if(enabled && !clear && !stale) changed();
   };
   $('local').showModal();
@@ -434,12 +454,13 @@ function hidePreview(){
 
 // Keep small thumbnails in memory. Only the selected PNG retains a blob URL.
 function preview(item){
-  if(!item.pending) item.pending=loadImage(item).finally(()=>{item.pending=null;});
-  return item.pending;
+  const key=selected===item?'original':'thumb';
+  if(!item[key]) item[key]=loadImage(item,key==='original').finally(()=>{item[key]=null;});
+  return item[key];
 }
 
-async function loadImage(item){
-  const blob=await request('image/'+item.ticket,null,35000);
+async function loadImage(item,original){
+  const blob=await request((original?'image/':'thumb/')+item.ticket,null,35000);
   const url=URL.createObjectURL(blob);
   const img=new Image();
   img.src=url;
@@ -454,7 +475,7 @@ async function loadImage(item){
       canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
       item.btn.replaceChildren(canvas);
     }
-    if(selected!==item || activeUrl) return;
+    if(!original || selected!==item || activeUrl) return;
     activeUrl=url;
     activeBlob=blob;
     $('cover').hidden=true;
@@ -529,6 +550,40 @@ function renderHistory(items,showLatest=false){
   loadThumbnails();
 }
 
+async function refreshRecent(showLatest=false){
+  const seq=++recentSeq;
+  try{
+    const data=await request('state',{});
+    if(seq!==recentSeq || stale || savingPrivacy) return;
+    if(data.revision!==revision) return conflict({status:409});
+    if(data.history.map(r=>r.ticket).join()!==records.map(r=>r.ticket).join()){
+      renderHistory(data.history,showLatest);
+    }
+  }catch{ /* The next task snapshot checks the strip again. */ }
+}
+
+function taskUpdated(data){
+  const pending=data.rows.some(r=>r.state==='queued');
+  queued=!!data.active || pending;
+  const changedArt=artVersion!==null && artVersion!==data.artVersion;
+  if(changedArt) window.gallery.refresh();
+  artVersion=data.artVersion;
+  if(data.recent.join()!==records.map(r=>r.ticket).join()){
+    refreshRecent(!!data.recent.length && !records.some(r=>r.ticket===data.recent[0]));
+  }
+  if(!busy){
+    const row=data.rows.find(r=>r.ticket===data.active);
+    if(row) $('state').textContent=({running:'正在生成',waiting:'已提交 · 排队中',uncertain:'等待核对任务'}[row.state]||'正在核对任务')+' · '+row.index+' / '+row.count;
+    else if(pending) $('state').textContent=data.paused?'后续任务已暂停':'等待提交';
+    else if(changedArt || /正在生成|已暂停|等待提交|等待核对|正在核对|排队中/.test($('state').textContent)){
+      $('state').textContent=data.rows[0]?.state==='failed'?'绘图失败':data.rows.length?'绘图完成':'等待绘图';
+    }
+  }else if(active && resumeAction && data.active!==active.ticket){
+    finish('任务已结束');
+  }
+  available();
+}
+
 function progress(label){
   $('state').textContent=label;
   available();
@@ -575,8 +630,10 @@ async function monitor(job){
     try{
       result=await query('status',{ticket:job.ticket},30000);
     }catch(err){
+      if(stale || active!==job) return;
       return pause(err.message+' 任务可能仍在运行，恢复后只会查询原任务。',()=>recover());
     }
+    if(stale || active!==job) return;
     if(result.warning) warning(result);
     if(result.state==='uncertain'){
       return pause(result.error||'提交结果尚未确认。请先核对 ComfyUI 队列和输出目录。',()=>monitor(job),true);
@@ -587,8 +644,8 @@ async function monitor(job){
       return;
     }
     if(result.state==='done'){
-      const item={ticket:job.ticket,p:job.p,file:result.file,time:Date.now()/1000};
-      renderHistory([item,...records.filter(r=>r.ticket!==job.ticket)].slice(0,12),true);
+      await refreshRecent(true);
+      window.tasks.refresh();
       finish('绘图完成');
       if(!health) check();
       if(matchMedia('(max-width: 850px)').matches) $('frame').scrollIntoView({block:'center'});
@@ -633,13 +690,15 @@ async function recover(reason=''){
   }
   const completed=!!active && data.history[0]?.ticket===active.ticket;
   renderHistory(data.history,completed);
-  if(data.active) return monitor(data.active);
+  if(first) window.gallery.refresh();
+  window.tasks.refresh();
+  if(data.active && (data.active.batch===data.active.ticket || data.active.state==='uncertain')) return monitor(data.active);
   finish(completed?'绘图完成':first?'等待绘图':'未发现待查询任务');
   if(reason && !completed) message(reason);
 }
 
-async function generate(){
-  if($('run').disabled || busy || checking || issue() || sizeProblem() || translationProblem()) return;
+function validateForm(){
+  if(checking || issue() || sizeProblem() || translationProblem()) return false;
   if(!$('pos').value.trim()) return message('先填入画面描述，或点击「填入示例」。');
   for(const key of ['steps','cfg','seed']){
     const input=$(key);
@@ -649,6 +708,11 @@ async function generate(){
       return message('请检查步数（1–50）、CFG（1–12，最多一位小数）和种子（0–4294967295 的整数）。');
     }
   }
+  return true;
+}
+
+async function generate(){
+  if($('run').disabled || busy || queued || !validateForm()) return;
   if($('auto').checked) $('seed').value=random();
   const p=values();
   const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -660,6 +724,7 @@ async function generate(){
   if(stale) return finish('请刷新页面');
   try{
     const result=await request('generate',{p,request_id,revision},40000);
+    if(stale) return;
     if(result.warning) warning(result);
     return monitor({p,ticket:result.ticket,start});
   }catch(err){
@@ -772,5 +837,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();})
 window.addEventListener('pagehide',()=>flush());
 addTags('styles',{'水彩':'watercolor','赛璐璐':'cel shading','柔光':'soft lighting','梦幻':'dreamy atmosphere'});
 addTags('composition',{'特写':'close-up','半身':'upper body','全身':'full body','居中':'centered'});
-recover();
-check();
+document.addEventListener('DOMContentLoaded',()=>{
+  recover();
+  check();
+  setInterval(()=>window.tasks.refresh(),2000);
+});

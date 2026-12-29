@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>萤火绘图台 1.1.2 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<title>萤火绘图台 1.2.0 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/queue.css"><link rel="stylesheet" href="/gallery.css">
+<script src="/app.js" defer></script><script src="/gallery.js" defer></script><script src="/queue.js" defer></script>
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 13Q10 13 10 22Q11 13 18 13Q11 12 10 3ZM19 2V8M16 5H22"/></symbol>
@@ -13,7 +14,7 @@
 <symbol id="image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M3 18L9 12 12 15 16 10 22 16"/><circle cx="8" cy="8" r="1.4"/></symbol>
 </svg>
 <header><div class="wrap bar">
-<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.1.2</span></div>
+<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.2.0</span></div>
 <div class="links"><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
 <button id="guide" aria-label="使用指南"><svg><use href="#help"/></svg>指南</button></div></div></header>
 <main class="wrap">
@@ -55,7 +56,7 @@
 <p class="sub" id="englishNote"></p>
 </div>
 </section>
-<div class="row"><h2><b>03</b>画布与参数</h2><span id="format">PNG · 单张</span></div>
+<div class="row"><h2><b>03</b>画布与参数</h2><span id="format">PNG · 逐张输出</span></div>
 <div class="grid">
 <label>画面比例<select id="ratio"><option value="portrait">2 : 3　竖版</option><option value="wide">16 : 10　宽屏</option><option value="square">1 : 1　方形</option><option value="tall">10 : 16　竖屏</option><option value="landscape">3 : 2　横版</option>
 <option value="hd">16 : 9　横屏</option><option value="phone">9 : 16　手机</option>
@@ -77,6 +78,18 @@
 <div class="row seed"><label for="seed">种子</label><input id="seed" type="number" min="0" max="4294967295" value="0"><button id="random" title="随机一个种子并固定"><svg><use href="#dice"/></svg>随机</button><label><input id="auto" type="checkbox" checked>每次随机</label></div>
 <p class="sub">步数越多越慢，CFG 越高越强调提示词。固定种子便于对比。</p></details>
 <button id="run" disabled><svg><use href="#spark"/></svg><span>开始绘图</span></button>
+<div id="batchTools">
+  <div class="batchControls">
+    <label for="batchCount">批量绘图</label>
+    <select id="batchCount" aria-describedby="batchHint">
+      <option value="1">1 张</option><option value="2" selected>2 张</option><option value="3">3 张</option><option value="4">4 张</option>
+      <option value="5">5 张</option><option value="6">6 张</option><option value="7">7 张</option><option value="8">8 张</option>
+    </select>
+    <button id="enqueue" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h8M4 18h8M18 13v8m-4-4h8"/></svg>加入队列</button>
+  </div>
+  <p id="batchHint" class="sub">单张依次生成。修改提示词后，可继续添加新批次。</p>
+  <p id="batchResult" role="status"></p>
+</div>
 <p id="notice" role="status"></p>
 <p id="warning" role="alert"></p>
 <div class="row storage"><span id="saved" role="status">正在读取本地记录…</span><button class="text" id="privacy">隐私设置</button></div>
@@ -94,13 +107,109 @@
 <div class="row" id="meta"><span id="filename">等待选择模型</span><span id="dimensions"></span></div>
 <div class="actions"><button id="open"><svg><use href="#folder"/></svg>打开输出目录</button>
 <button id="save" title="另存一份 PNG，请确认保存位置" disabled><svg><use href="#download"/></svg>另存原图</button></div>
+
+<section id="taskQueue" aria-label="任务队列">
+  <div class="row">
+    <button class="text" id="taskToggle" aria-expanded="true" aria-controls="queueBody">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 5l1.5 1.5L6 4M3 11l1.5 1.5L6 10M3 17l1.5 1.5L6 16"/></svg>
+      任务队列 <span id="queueCount">0 / 32</span>
+    </button>
+    <button class="text accent" id="pauseTasks" disabled>暂停后续</button>
+  </div>
+  <div id="queueBody">
+    <p id="queueSummary" class="sub" role="status">正在读取本机队列…</p>
+    <div id="queueProgress" hidden>
+      <span id="queueProgressText"></span>
+      <progress id="queueProgressBar" aria-labelledby="queueProgressText"></progress>
+    </div>
+    <ol id="taskList" aria-label="本绘图台的任务"></ol>
+  </div>
+  <p id="queueError" role="alert"></p>
+  <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
+    <div class="row"><h2 id="taskDialogTitle"></h2><button class="close" aria-label="关闭">×</button></div>
+    <p id="taskDialogText"></p>
+    <dl id="taskDetails"></dl>
+    <div class="actions" id="taskActions"><button class="closeAction">取消</button><button id="taskConfirm"></button></div>
+  </dialog>
+</section>
 <div class="row recent">
-<h2>生成历史 <span id="count">0 / 12</span></h2>
+<h2>最近作品 <span id="count">0 / 12</span></h2>
 <button class="text accent" id="reuse" disabled><svg><use href="#reset"/></svg>复用参数</button>
 <button class="text" id="clear" disabled>清除记录</button>
 </div>
 <div id="history" aria-label="最近的作品"></div>
 <p class="sub" id="recordInfo" role="status">选中作品后可复用提示词、模型、参数和种子。</p>
+</section>
+<section class="card" id="artGallery" aria-labelledby="artHeading">
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="artLayers" viewBox="0 0 24 24"><path d="M2 7 12 2l10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="artStar" viewBox="0 0 24 24"><path d="m12 2 3 6.2 7 1-5 4.9 1.2 7L12 18l-6.2 3.1 1.2-7-5-4.9 7-1Z"/></symbol>
+  </svg>
+  <div class="row">
+    <h2 id="artHeading"><svg aria-hidden="true"><use href="#artLayers"/></svg>作品画廊 <span id="artTotal"></span></h2>
+    <button id="artRefresh" class="text"><svg aria-hidden="true"><use href="#reset"/></svg>刷新</button>
+  </div>
+  <div class="artFilters">
+    <div role="group" aria-label="作品范围" id="artScope">
+      <button data-scope="all" aria-pressed="true">全部作品</button>
+      <button data-scope="favorite" aria-pressed="false"><svg aria-hidden="true"><use href="#artStar"/></svg>收藏</button>
+      <button data-scope="hidden" aria-pressed="false">已隐藏</button>
+    </div>
+    <label class="artSearch">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+      <input id="artQuery" type="search" aria-label="搜索作品" maxlength="100" autocomplete="off" spellcheck="false" placeholder="搜索提示词、模型或种子">
+    </label>
+    <select id="artPreset" aria-label="按预设筛选">
+      <option value="">全部预设</option><option value="portrait">竖版插画</option>
+      <option value="wide">桌面壁纸</option><option value="chibi">Q 版透明</option>
+    </select>
+  </div>
+  <p class="sub" id="artNotice" role="status"></p>
+  <div id="artCards" aria-label="画廊作品"></div>
+  <div id="artEmpty" hidden>
+    <svg viewBox="0 0 56 46" aria-hidden="true"><path d="M11 8H8q-4 0-4 4v26q0 4 4 4h34M38 6H18q-4 0-4 4v21q0 4 4 4h29q4 0 4-4V18M14 29l11-10 8 7 6-5 12 10M46 1q0 9-8 9 8 0 8 8 0-8 9-8-9 0-9-9Z"/></svg>
+    <div><strong id="artEmptyTitle"></strong><p class="sub" id="artEmptyHint"></p></div>
+  </div>
+  <nav id="artPager" aria-label="画廊翻页" hidden>
+    <button id="artPrev">上一页</button><span id="artPage" role="status"></span><button id="artNext">下一页</button>
+  </nav>
+
+  <template id="artCard">
+    <article class="artTile">
+      <button class="artShow">
+        <span class="artThumb"><img loading="lazy" decoding="async" alt=""><span hidden>缩略图不可用</span></span>
+        <span class="artCaption"><strong></strong><time></time></span>
+      </button>
+      <button class="artBookmark"><svg aria-hidden="true"><use href="#artStar"/></svg></button>
+    </article>
+  </template>
+
+  <dialog id="artDialog" aria-labelledby="artTitle">
+    <div class="row">
+      <h2 id="artTitle">作品详情</h2><button class="close" aria-label="关闭作品详情" id="artClose">×</button>
+    </div>
+    <p id="artFeedback" class="sub" role="status"></p>
+    <div id="artBody" hidden>
+      <div>
+        <div id="artCanvas"><img id="artImage" alt="作品原图" hidden><span class="sub" id="artImageHint"></span></div>
+        <div class="actions">
+          <button id="artFolder"><svg aria-hidden="true"><use href="#folder"/></svg>打开输出目录</button>
+          <button id="artSave" disabled><svg aria-hidden="true"><use href="#download"/></svg>另存原图</button>
+        </div>
+      </div>
+      <div class="artInfo">
+        <strong id="artFile"></strong>
+        <p class="sub" id="artTask"></p>
+        <dl id="artFacts"></dl>
+        <div class="artButtons">
+          <button id="artReuse"><svg aria-hidden="true"><use href="#reset"/></svg>复用参数</button>
+          <button id="artFavorite"><svg aria-hidden="true"><use href="#artStar"/></svg><span></span></button>
+          <button id="artHide"></button>
+        </div>
+        <p class="sub">隐藏只改变画廊和最近作品的显示。原图保留在输出目录，可在「已隐藏」中恢复记录。</p>
+      </div>
+    </div>
+  </dialog>
 </section>
 </main>
 <dialog id="diag"><div class="row"><h2>连接诊断</h2><button class="close" aria-label="关闭">×</button></div>
@@ -121,12 +230,13 @@
 <p>中文翻译在本机运行。首次使用请运行面板文件夹中的 <code>Install_Translation.cmd</code> 联网安装，再刷新页面。纯英文绘图无需安装。「取消翻译」会关闭自动翻译，保留原文。重新勾选即可恢复。</p>
 <p>画面比例有九种，每种提供标准、省显存和高精细三档。选择「自定义宽高」可按 64 像素调节。高分辨率可能超出显存。</p>
 <p>3　点击「开始绘图」，等待模型加载和绘制。显存紧张时，选择带「省显存」的尺寸。Q 版会额外抠图，棋盘格表示透明区域。</p>
+<p>批量绘图可选 1–8 张，点「加入队列」后可改词再加一批。队列逐张生成，最多容纳 32 张。点「暂停后续」后可调整或移除未提交项，当前生成不会中断。关闭网页后进程仍会继续。未确认的任务请先核对，失败项需手动确认重试。</p>
 <p>4　点击成图可放大。原图已自动保存到 ComfyUI 输出目录下的 Firefly 文件夹。「另存原图」可保存额外副本，请在弹窗中选择保存位置，或先确认浏览器下载设置。PNG 可能包含提示词和参数。</p>
-<p>5　选择历史作品，点「复用参数」可恢复当时的原文、英文预览、模型、尺寸与固定种子。可在「隐私设置」关闭本地记录。刷新后会查询本面板的未完成任务，不会自动重发。</p></dialog>
+<p>5　画廊可搜索、筛选和收藏。隐藏作品后可从「已隐藏」恢复，原图保留。选择历史作品，点「复用参数」可恢复当时的原文、英文预览、模型、尺寸与固定种子。可在「隐私设置」关闭本地记录。刷新后会查询本面板的未完成任务，不会自动重发。</p></dialog>
 <dialog id="local" aria-labelledby="privacyTitle">
 <div class="row"><h2 id="privacyTitle">本地记录与隐私</h2><button class="close" aria-label="关闭">×</button></div>
 <p id="policy"></p>
-<p>本面板只在本机处理数据。启用保存时，草稿、任务和最近 12 次成图记录会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、英文预览、模型和种子。共用电脑时建议关闭。</p>
+<p>本面板只在本机处理数据。启用保存时，草稿、任务队列、失败记录和画廊信息（包括隐藏的作品）会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、英文预览、模型和种子。共用电脑时建议关闭。</p>
 <p>清除或切换设置不会删除 ComfyUI 的历史、PNG 文件及其元数据。</p>
 <div class="actions"><button class="closeAction">取消</button><button class="accent" id="apply"></button></div>
 </dialog>

@@ -150,3 +150,8 @@ dialog::backdrop{background:#02090fba;backdrop-filter:blur(5px)}
   #english{padding:9px}
   .translation .row button{padding:4px 2px;font-size:12px}
 }
+
+/* Keep the work area in its own grid row above the gallery. */
+.preview{position:static}
+#artGallery{grid-column:1/-1}
+#artGallery,#taskQueue{scroll-margin-top:14px}
