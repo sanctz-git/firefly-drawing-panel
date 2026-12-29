@@ -42,7 +42,7 @@ async function request(path,body,timeout=10000,keepalive=false,controller=new Ab
 
 function issue(){
   if(stale) return '其他页面已更改隐私设置，请刷新后继续。';
-  if(!health) return '请先启动本机 ComfyUI，点击右上角连接状态可查看诊断。';
+  if(!health) return '请双击 Start_Firefly.cmd 启动或重连本机 ComfyUI，点击右上角连接状态可查看诊断。';
   if(health.base) return health.base;
   if(!health.checkpoints.includes($('checkpoint').value)) return '绘图模型不可用，请重新选择。';
   if(preset==='chibi'){

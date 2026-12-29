@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>萤火绘图台 1.1.1 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<title>萤火绘图台 1.1.2 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 13Q10 13 10 22Q11 13 18 13Q11 12 10 3ZM19 2V8M16 5H22"/></symbol>
@@ -13,7 +13,7 @@
 <symbol id="image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M3 18L9 12 12 15 16 10 22 16"/><circle cx="8" cy="8" r="1.4"/></symbol>
 </svg>
 <header><div class="wrap bar">
-<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.1.1</span></div>
+<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.1.2</span></div>
 <div class="links"><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
 <button id="guide" aria-label="使用指南"><svg><use href="#help"/></svg>指南</button></div></div></header>
 <main class="wrap">
@@ -113,10 +113,10 @@
 <dt>输出文件夹</dt><dd id="output"></dd>
 </dl>
 <p id="notes"></p><p id="translationDiag"></p>
-<p>请先启动本机 ComfyUI。路径或端口有变动，可按 README 在面板目录配置 <code>.firefly-local.json</code> 后重启面板。</p>
+<p>若服务离线，请再次双击 Start_Firefly.cmd。路径或端口有变动，可按 README 在面板目录配置 <code>.firefly-local.json</code> 后重启面板。</p>
 <button id="retry" class="accent"><svg><use href="#reset"/></svg>重新检查</button></dialog>
 <dialog id="manual"><div class="row"><h2>第一次绘图</h2><button class="close" aria-label="关闭">×</button></div>
-<p>1　先启动 ComfyUI。点击右上角连接状态可检查服务和模型。</p>
+<p>1　双击 Start_Firefly.cmd，等待本机服务就绪。点击右上角连接状态可检查服务和模型。</p>
 <p>2　选择预设和完整的 SDXL 类模型。模型名称来自本机 ComfyUI，不能仅凭文件名确认架构。面板不会自动下载模型或安装节点。风格和构图按钮会增删英文词。输入中文后可核对、修改英文预览，改动原文会重新翻译。关闭「中文自动翻译」可按原文绘图。</p>
 <p>中文翻译在本机运行。首次使用请运行面板文件夹中的 <code>Install_Translation.cmd</code> 联网安装，再刷新页面。纯英文绘图无需安装。「取消翻译」会关闭自动翻译，保留原文。重新勾选即可恢复。</p>
 <p>画面比例有九种，每种提供标准、省显存和高精细三档。选择「自定义宽高」可按 64 像素调节。高分辨率可能超出显存。</p>

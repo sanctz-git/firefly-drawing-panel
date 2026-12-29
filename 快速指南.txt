@@ -1,28 +1,33 @@
-萤火绘图台 1.1.1  |  Windows 快速指南
+萤火绘图台 1.1.2  |  Windows 快速指南
 
 启动
 
-1. 完整解压到 G:\ComfyUI\FireflyDrawingPanel-1.1.1 这样的可写新目录。
+1. 完整解压到 G:\ComfyUI\FireflyDrawingPanel-1.1.2 这样的可写新目录。
    Start_Firefly.cmd、panel.py、firefly_*.py 和 web 文件夹应在同一层。
-   保留旧目录。若需迁移 1.1.0 历史，先等任务结束并退出旧面板，备份后把
+   保留旧目录。若需迁移 1.1.0 或 1.1.1 历史，先等任务结束并退出旧面板，备份后把
    .firefly-data\state.json 复制到尚无记录的新目录同一位置。旧中文记录
    默认按原文复用。1.0.0 的网页内存记录无法迁移，已有图片不受影响。
 
-2. 启动本机 ComfyUI。例如，已有 G:\ComfyUI\Start_ComfyUI.cmd 时可双击它。
-   等待 http://127.0.0.1:8188/ 就绪，再双击 Start_Firefly.cmd。
-   两个窗口都要保留。浏览器未自动打开时，复制面板窗口里的本机地址。
-   面板使用随机端口，同一目录再次双击可重新打开正在运行的面板。
-   面板只检查服务和模型，启动不会绘图、下载模型或安装节点。
+2. 安装好本机 ComfyUI 后，直接双击 Start_Firefly.cmd，保留面板窗口。
+   默认检查 127.0.0.1:8188，服务可用就复用，未启动则自动启动并等待。
+   就绪后自动打开面板。重复双击会复用同目录面板，浏览器未打开可复制网址。
+   端口冲突时请核对 .firefly-local.json，不会强制关闭其他程序。
+   等待超过 120 秒或启动失败时，检查 .firefly-data 下的 launcher.log 和
+   comfy-8188.log（按实际端口命名）。若仍在加载，稍后再双击即可。
 
 3. 点右上角查看连接诊断，核对模型、程序目录和输出路径。
    面板会尝试相邻便携版和常用位置，也支持已有的 Python 3.9+。
    如需手动指定安装位置、输出目录或端口，参见 README.md 中的
-   .firefly-local.json 示例。指定解释器可使用 FIREFLY_PYTHON。
+   .firefly-local.json 示例。FIREFLY_PYTHON 指定面板解释器。
+   FIREFLY_COMFY_PYTHON 可指定 ComfyUI 已有的 python.exe。
    只连接本机回环服务，无需修改防火墙、系统 PATH 或任何工作流。
 
 可选安装中文翻译
 
 • 输入英文或使用原文时，可直接跳到「画第一张」。
+• 如果同级 FireflyDrawingPanel-1.1.1 中有自己信任的旧翻译环境，可在
+  新目录命令提示符运行 Install_Translation.cmd --reuse。通过自检后即可
+  离线复用，请保留旧目录。需要独立安装时按下方操作。
 • 准备 64 位标准 Python 3.10–3.13（推荐 3.12，带 venv 和 ensurepip）。
   在 G 盘的面板目录双击 Install_Translation.cmd。首次安装需联网，从
   PyPI 获取组件并从 Argos 下载约 75 MB 的中译英模型。自检通过后刷新页面。
