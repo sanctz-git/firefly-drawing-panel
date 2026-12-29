@@ -72,6 +72,12 @@ class PathTests(unittest.TestCase):
         self.configure(output=str(self.here))
         self.assertEqual(paths.diagnose(system)['output'], str(self.here / 'Firefly'))
 
+    def test_output_keeps_original_components_for_link_validation(self):
+        base = self.here / 'custom'
+        with patch.object(Path, 'resolve', return_value=self.here / 'private'):
+            self.assertEqual(paths._absolute(str(base), output=True), base)
+        self.assertIsNone(paths._absolute(str(base / '..' / 'private'), output=True))
+
     def test_bad_json_and_ports(self):
         for raw in (b'null', b'[1]', b'{', b'\xff', b' ' * 8193):
             self.config.write_bytes(raw)

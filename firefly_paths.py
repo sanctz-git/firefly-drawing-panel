@@ -51,7 +51,7 @@ def _local_drive(drive):
             windll.kernel32.GetDriveTypeW(drive + '\\') in (2, 3))
 
 
-def _absolute(value):
+def _absolute(value, *, output=False):
     """Reject relative paths and shell/UNC names before any filesystem probes."""
     if not isinstance(value, str) or not value or len(value) > 4096:
         return None
@@ -61,6 +61,9 @@ def _absolute(value):
         return None
     path = Path(value)
     if path.is_absolute() and _local_drive(path.drive):
+        if output:
+            # Never canonicalize away an output link before the image handler can reject it.
+            return path if '..' not in path.parts else None
         try:
             resolved = path.resolve()
             if _local_drive(resolved.drive):
@@ -159,13 +162,13 @@ def diagnose(system=None):
     if not root:
         notes.append(f'未找到 ComfyUI 安装。可在 {CONFIG} 的 root 填写便携根目录或含 main.py 的目录。')
 
-    output = _absolute(config.get('output'))
+    output = _absolute(config.get('output'), output=True)
     if config.get('output') and not output:
         notes.append('output 需填写本机输出根目录的绝对路径，无需附加 Firefly。')
     for flag in ('--output-directory', '--base-directory'):
         if flag not in args:
             continue
-        directory = _absolute(args[flag])
+        directory = _absolute(args[flag], output=True)
         if directory:
             actual = directory if flag == '--output-directory' else directory / 'output'
             if output and output != actual:
@@ -179,7 +182,8 @@ def diagnose(system=None):
             output = root / 'output'
             notes.append('根据安装位置推测输出目录。如使用自定义目录，请核对实际路径。')
 
-    folder = _absolute(str(output / 'Firefly')) if output else None
+    # Keep the leaf unresolved so the image handler can reject links and junctions.
+    folder = output / 'Firefly' if output else None
     if not folder:
         notes.append('未能确认本机 Firefly 输出目录，请检查路径配置。')
     elif not _exists(folder, folder=True):
