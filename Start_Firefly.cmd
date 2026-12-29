@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Firefly Drawing Panel 1.1.0
+title Firefly Drawing Panel 1.1.1
 cd /d "%~dp0" || exit /b 1
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PYLAUNCHER_ALLOW_INSTALL="
