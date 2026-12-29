@@ -11,19 +11,19 @@ import socket
 import sys
 import threading
 import time
-from urllib.parse import urlencode
 import webbrowser
 
 # The Windows launcher intentionally runs Python in isolated mode.
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import firefly_images
 import firefly_paths
 import firefly_translation
 import firefly_startup as startup
 from firefly_models import Problem, SIZES, SIZE_LIMITS, graph, inspect_models
-from firefly_state import Conflict, Store, identifier, output_file, parameters
+from firefly_state import Conflict, Store, identifier, output_file, checked
 
-VERSION = '1.1.2'
+VERSION = '1.2.0'
 HOST = '127.0.0.1'
 COMFY = firefly_paths.port()
 WEB = HERE / 'web'
@@ -31,8 +31,16 @@ DATA = HERE / '.firefly-data'
 STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
           '/style.css': ('style.css', 'text/css; charset=utf-8'), '/lake.svg': ('lake.svg', 'image/svg+xml'),
           '/logo.svg': ('logo.svg', 'image/svg+xml')}
+for module in ('gallery', 'queue'):
+    for suffix, mime in (('js', 'text/javascript'), ('css', 'text/css')):
+        filename = f'{module}.{suffix}'
+        STATIC['/' + filename] = (filename, mime + '; charset=utf-8')
 store = None  # Created after the per-installation lock is held.
 poll_lock = threading.Lock()
+
+
+class Offline(Problem):
+    """Transport unavailable before any workflow was sent."""
 
 
 class Rejected(Problem):
@@ -99,7 +107,7 @@ def api(path, payload=None, png=False, deadline=None, routes=None):
                 routes.append(prefix)
             return data
         except (OSError, http.client.HTTPException) as exc:
-            raise Problem(f'无法连接本机 ComfyUI（{HOST}:{COMFY}）或请求超时，请检查启动窗口。') from exc
+            raise Offline(f'无法连接本机 ComfyUI（{HOST}:{COMFY}）或请求超时，请检查启动窗口。') from exc
         except (ValueError, RecursionError) as exc:
             raise Problem(f'{COMFY} 端口未返回有效的 ComfyUI 数据。') from exc
         finally:
@@ -135,9 +143,7 @@ def health():
 
 
 def submit(p, request_id, revision):
-    args = parameters(p)
-    if not args.get('checkpoint') or (args['preset'] == 'chibi' and not args.get('background')):
-        raise Problem('请从本机模型列表选择预设需要的模型。')
+    args = checked(p)
     job, created = store.begin(p, request_id, revision, COMFY)
     ticket = {'ticket': job['ticket']}
     if not created:
@@ -148,6 +154,11 @@ def submit(p, request_id, revision):
     except Exception as exc:
         store.finish(job, error='模型或节点检查未通过，未提交绘图任务。' + str(exc)[:300])
         raise
+    send(job, workflow, routes)
+    return ticket
+
+
+def send(job, workflow, routes):
     try:
         # Recent ComfyUI releases accept a client-provided UUID. Older ones
         # return their own ID. A per-job client ID also identifies a lost reply.
@@ -163,7 +174,6 @@ def submit(p, request_id, revision):
         store.update(job, 'uncertain')
     else:
         store.update(job, 'checking', uid=uid)
-    return ticket
 
 
 def result_from_history(job, record):
@@ -218,6 +228,7 @@ def poll(ticket):
                         if age >= 3600:
                             return uncertain(job, '等待已超过一小时，任务仍在队列中。')
                         state = 'running' if key == 'queue_running' else 'waiting'
+                        store.position = pos
                         store.update(job, state)
                         return {'state': state, 'position': pos}
         except (ValueError, TypeError, AttributeError, IndexError, KeyError):
@@ -238,6 +249,65 @@ def matches(job, entry):
     if isinstance(meta, dict) and 'client_id' in meta:
         return meta['client_id'] == job['client']
     return entry[1] == job['uid']
+
+
+def dispatch_once():
+    """Only the panel process advances the queue, even with zero or many tabs."""
+    with store.lock:
+        active = store.active
+        head = store.head()
+    if active:
+        if active['state'] != 'submitting':
+            result = poll(active['ticket'])
+            with store.lock:
+                if store.active is active:
+                    store.connection = result.get('error', '')
+        return
+    if head is None:
+        return
+    if head['port'] != COMFY:
+        raise Offline('服务端口已变更，队列已等待。请恢复原端口或移除旧任务。')
+    routes = []
+    try:
+        workflow = graph(checked(head['p']), inspect_api(routes))
+    except Offline:
+        raise  # No POST. Keep the item editable and wait for the original service.
+    except Problem as exc:
+        job = store.claim(head)
+        if job:
+            store.finish(job, error='未提交，请检查模型或节点。' + str(exc))
+        return
+    job = store.claim(head)
+    if job:
+        try:
+            send(job, workflow, routes)
+        except Rejected:
+            pass  # send already saved a failed record for explicit retry.
+        except Exception:
+            # An unexpected local failure cannot prove that /prompt was rejected.
+            store.update(job, 'uncertain')
+            raise
+
+
+def dispatch(stop):
+    delay = 0.5
+    while not stop.wait(delay):
+        try:
+            dispatch_once()
+            delay = 1.6 if store.active else 0.7
+        except Exception as exc:
+            with store.lock:
+                store.connection = (str(exc) if isinstance(exc, Problem) else '队列检查失败，请核对本机服务。')
+            delay = 5
+
+
+def output_directory():
+    system = system_info()
+    folder = locations(system)['output']
+    if not folder and any(key in firefly_paths._arguments(system)
+                          for key in ('--output-directory', '--base-directory')):
+        raise Problem('无法核实服务输出目录，请检查 ComfyUI 的绝对输出路径。')
+    return folder
 
 
 class Panel(BaseHTTPRequestHandler):
@@ -290,13 +360,15 @@ class Panel(BaseHTTPRequestHandler):
             if self.path in STATIC:
                 filename, mime = STATIC[self.path]
                 return self.reply((WEB / filename).read_bytes(), mime)
-            match = re.fullmatch('/image/([a-f0-9]{32})', self.path)
+            match = re.fullmatch('/(image|thumb)/([a-f0-9]{32})', self.path)
             if match:
-                item = store.lookup(match[1])
+                revision = store.revision
+                item = store.lookup(match[2])
                 if 'file' not in item or item['port'] != COMFY:
                     raise Problem('原图尚未就绪或服务端口已更改。')
-                query = urlencode({'filename': item['file'], 'subfolder': 'Firefly', 'type': 'output'})
-                return self.reply(api('/view?' + query, png=True), 'image/png')
+                data = firefly_images.image(item, api, output_directory(), thumbnail=match[1] == 'thumb')
+                store.current(revision)
+                return self.reply(data, 'image/png')
         else:
             if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
                 raise Problem('请求长度无效。')
@@ -320,6 +392,17 @@ class Panel(BaseHTTPRequestHandler):
                 return self.reply(store.edit(**data))
             if self.path == '/privacy' and set(data) == {'enabled', 'clear', 'revision'}:
                 return self.reply(store.privacy(**data))
+            if self.path == '/tasks' and set(data) == {'revision'}:
+                return self.reply(store.tasks(**data))
+            if self.path == '/enqueue' and set(data) == {'revision', 'request_id', 'p', 'count', 'confirm'}:
+                return self.reply(store.enqueue(**data, port=COMFY))
+            if self.path == '/task' and set(data) == {'revision', 'action', 'ticket', 'confirm'}:
+                return self.reply(store.task(**data))
+            if self.path == '/gallery' and set(data) == {'revision', 'page', 'query', 'filter', 'preset'}:
+                return self.reply(store.gallery(**data))
+            if self.path == '/art' and set(data) == ({'revision', 'action', 'ticket'} if data.get('action') == 'detail'
+                                                    else {'revision', 'action', 'ticket', 'value'}):
+                return self.reply(store.art(**data))
             if self.path == '/generate':
                 if set(data) != {'p', 'request_id', 'revision'}:
                     raise Problem('绘图请求不完整，请刷新面板。')
@@ -331,14 +414,10 @@ class Panel(BaseHTTPRequestHandler):
                     result = store.forget(data['ticket'])
                 return self.reply(result)
             if self.path == '/folder' and not data:
-                try:
-                    system = system_info()
-                except Problem:
-                    system = None
-                folder = locations(system)['output']
-                if os.name != 'nt' or not folder or not Path(folder).is_dir():
-                    raise Problem('未找到输出目录，请检查连接诊断。首次绘图后会创建 Firefly 文件夹。')
-                os.startfile(folder)
+                folder = firefly_images.check_folder(output_directory())
+                if os.name != 'nt':
+                    raise Problem('请在文件管理器中打开输出目录。')
+                os.startfile(str(folder))
                 return self.reply({'ok': True})
         self.reply({'error': '未知地址。'}, code=404)
 
@@ -445,12 +524,18 @@ def main(one_click=False):
                 server.server_close()
                 raise
         with server:
+            stop = threading.Event()
+            worker = threading.Thread(target=dispatch, args=(stop,), daemon=True)
+            worker.start()
             open_panel(server.server_port)
             print('保留此窗口。Ctrl+C 退出面板，ComfyUI 独立运行。', flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
+            finally:
+                stop.set()
+                worker.join()
 
 
 if __name__ == '__main__':
