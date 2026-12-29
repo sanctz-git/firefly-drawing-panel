@@ -317,6 +317,71 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.call('/status',ticket)[1]['state'],'uncertain')
         self.assertEqual(self.call('/forget',ticket)[0],200)
 
+    def test_translation_route_and_edited_workflow(self):
+        info=self.call('/state',{})[1]
+        self.assertEqual(info['sizes'],json.loads(json.dumps(CANVAS)))
+        self.assertEqual(info['sizeLimits'],dict(min=384,max=2048,step=64,warn=1572864,pixels=3145728))
+        self.assertIn('ready',info['translation'])
+        raw=dict(positive='a cat, 晴天',negative='模糊')
+        self.assertEqual(self.call('/translate',raw,Origin='null')[0],403)
+        self.assertEqual(self.call('/translate',dict(raw,url='other'))[0],404)
+        with patch('firefly_translation.infer',return_value=['fine weather','blur']):
+            code,english=self.call('/translate',raw)
+        self.assertEqual((code,english['positive']),(200,'a cat, fine weather'))
+        self.assertFalse(self.backend.calls)
+        english['positive']='a cat, (bright sunny sky:1.15), <lora:test:0.7>'
+        english['negative']='  low quality, (motion blur:0.8)  '
+        data=dict(params(),**raw,translate=True,translated=english,custom=True,width=832,height=1216)
+        self.assertEqual(self.call('/draft',dict(p=data,revision=panel.store.revision))[0],200)
+        panel.store=panel.Store(self.directory)
+        self.assertEqual(panel.store.draft,data)
+        with patch('firefly_translation.infer',side_effect=AssertionError):
+            code,ticket=self.call('/generate',panel.store.draft)
+        self.assertEqual(code,200,ticket)
+        workflow=self.backend.posts[-1]['prompt']
+        self.assertEqual(workflow['2']['inputs']['text'],english['positive'])
+        self.assertEqual(workflow['3']['inputs']['text'],english['negative'])
+        self.assertNotIn('晴天',str(workflow))
+        self.assertNotIn('模糊',str(workflow))
+        self.assertEqual(workflow['4']['inputs']['width'],832)
+        panel.store=panel.Store(self.directory)
+        self.assertEqual(panel.store.active['p'],data)
+        self.complete(ticket)
+        panel.store=panel.Store(self.directory)
+        self.assertEqual(panel.store.history[0]['p'],data)
+        self.complete(self.call('/generate',panel.store.history[0]['p'])[1])
+        self.assertEqual(self.backend.posts[-1]['prompt'],workflow)
+        panel.store.privacy(False,True,panel.store.revision)
+        self.assertNotIn('sunny',panel.store.path.read_text())
+        self.assertNotIn('晴天',panel.store.path.read_text())
+
+    def test_old_history_and_new_limits(self):
+        old=dict(params('wide'),width=1280,height=800,positive='旧提示词')
+        # Hand-written v1.1.0 disk format, independent of the new writer.
+        record=dict(p=old,ticket='a'*32,request_id='b'*32,file='wide_00001_.png',
+                    port=panel.COMFY,time=1700000000)
+        panel.store.path.write_text(json.dumps(dict(schema=1,enabled=True,draft=old,active=None,
+                                                    history=[record],used=['b'*32])),encoding='utf-8')
+        panel.store=panel.Store(self.directory)
+        self.assertEqual(panel.store.history[0]['p'],old)
+        self.assertEqual(panel.store.draft,old)
+        self.complete(self.call('/generate',panel.store.history[0]['p'])[1])
+        self.assertEqual(self.backend.posts[0]['prompt']['2']['inputs']['text'],'旧提示词')
+        for p in [dict(old,custom=True),dict(old,translate=True),dict(old,width=2048,height=2048)]:
+            self.assertEqual(self.call('/generate',p)[0],400)
+        self.assertEqual(len(self.backend.posts),1)
+
+    def test_failed_translation_no_fallback_or_submission(self):
+        src=dict(positive='watercolor',negative='模糊')
+        with patch('firefly_translation.infer',side_effect=panel.Problem('离线翻译超时')):
+            self.assertEqual(self.call('/translate',src),(400,{'error':'离线翻译超时'}))
+        p=dict(params(),**src,translate=True,translated=None)
+        self.assertEqual(self.call('/draft',dict(p=p,revision=panel.store.revision))[0],200)
+        self.assertEqual(self.call('/generate',p)[0],400)
+        self.assertFalse(self.backend.calls)
+        self.complete(self.call('/generate',dict(p,translate=False))[1])
+        self.assertEqual(self.backend.posts[-1]['prompt']['3']['inputs']['text'],'模糊')
+
     def test_private_mode_and_stale_tabs(self):
         rev=panel.store.revision
         draft={'p':dict(params(),positive='我的草稿',negative='隐私'), 'revision':rev}

@@ -40,6 +40,7 @@ class Release(unittest.TestCase):
 
     def test_manifest_and_exclusions(self):
         for name in ('.firefly-data/state.json', '.firefly-local.json', '.env',
+                     '.firefly-translation/zh_en/model/model.bin', '.firefly-translation/venv/python.exe',
                      '.git/config', 'output/Firefly/wide_00001_.png', 'web/debug.log'):
             path = self.folder / name
             path.parent.mkdir(exist_ok=True, parents=True)
@@ -62,7 +63,7 @@ class Release(unittest.TestCase):
     def test_version_and_ui_wiring(self):
         version = (ROOT / 'VERSION').read_text().strip()
         self.assertEqual(version, panel.VERSION)
-        for name in ('README.md', 'CHANGELOG.md', '快速指南.txt', 'web/index.html', 'Start_Firefly.cmd'):
+        for name in ('README.md', 'CHANGELOG.md', '快速指南.txt', 'web/index.html', 'Start_Firefly.cmd', 'Install_Translation.cmd'):
             self.assertIn(version, (ROOT / name).read_text(encoding='utf-8'))
         elements = Elements()
         elements.feed((ROOT / 'web/index.html').read_text(encoding='utf-8'))
@@ -70,7 +71,7 @@ class Release(unittest.TestCase):
         script = (ROOT / 'web/app.js').read_text(encoding='utf-8')
         self.assertFalse(set(re.findall(r"\$\('([^']+)'\)", script)) - set(elements.ids))
         self.assertNotIn('localStorage', script)
-        for route in ('generate', 'status', 'state', 'privacy', 'draft', 'forget'):
+        for route in ('generate', 'status', 'state', 'privacy', 'draft', 'forget', 'translate'):
             self.assertIn("'" + route + "'", script)
 
     def test_isolated_entry(self):
