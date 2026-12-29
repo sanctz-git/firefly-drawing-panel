@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>萤火绘图台 1.1.0 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<title>萤火绘图台 1.1.1 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 13Q10 13 10 22Q11 13 18 13Q11 12 10 3ZM19 2V8M16 5H22"/></symbol>
@@ -13,7 +13,7 @@
 <symbol id="image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M3 18L9 12 12 15 16 10 22 16"/><circle cx="8" cy="8" r="1.4"/></symbol>
 </svg>
 <header><div class="wrap bar">
-<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.1.0</span></div>
+<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.1.1</span></div>
 <div class="links"><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
 <button id="guide" aria-label="使用指南"><svg><use href="#help"/></svg>指南</button></div></div></header>
 <main class="wrap">
@@ -37,15 +37,41 @@
 <p class="sub" id="modelHint">请选择自带 CLIP 和 VAE 的完整模型，如 SDXL。实际兼容性需出图确认。</p>
 </div>
 <div class="row"><h2><b>02</b>描述画面</h2><button class="text accent" id="example">填入示例</button></div>
-<textarea id="pos" aria-label="正向提示词" maxlength="3000" placeholder="输入英文提示词，用逗号分隔…"></textarea>
+<textarea id="pos" aria-label="正向提示词" maxlength="3000" spellcheck="false" placeholder="用中文描述画面，或输入英文提示词…"></textarea>
 <p class="sub" id="explain"></p>
 <div class="chips" id="styles">风格</div><div class="chips" id="composition">构图</div>
-<details><summary>反向提示词 <span>排除不想画的内容</span></summary><textarea id="neg" aria-label="反向提示词" maxlength="3000"></textarea></details>
+<details id="negative"><summary>反向提示词 <span>排除不想画的内容</span></summary><textarea id="neg" aria-label="反向提示词" maxlength="3000" spellcheck="false"></textarea></details>
+<section class="translation" aria-label="本机提示词翻译">
+<div class="row">
+<label><input id="translate" type="checkbox" checked>中文自动翻译</label>
+<span id="translationMode">仅在本机处理</span>
+<button class="text accent" id="retranslate" hidden>重新翻译</button>
+<button class="text" id="cancelTranslation" hidden>取消翻译</button>
+</div>
+<p class="sub" id="translationStatus" role="status"></p>
+<div id="english" hidden>
+<label>正向英文预览<textarea id="positiveEn" lang="en" maxlength="3000" spellcheck="false"></textarea></label>
+<label>反向英文预览<textarea id="negativeEn" lang="en" maxlength="3000" spellcheck="false"></textarea></label>
+<p class="sub" id="englishNote"></p>
+</div>
+</section>
 <div class="row"><h2><b>03</b>画布与参数</h2><span id="format">PNG · 单张</span></div>
 <div class="grid">
-<label>画面比例<select id="ratio"><option value="portrait">2 : 3　竖版</option><option value="wide">16 : 10　宽屏</option><option value="square">1 : 1　方形</option><option value="tall">10 : 16　竖屏</option><option value="landscape">3 : 2　横版</option></select></label>
-<label>分辨率<select id="size"></select></label>
+<label>画面比例<select id="ratio"><option value="portrait">2 : 3　竖版</option><option value="wide">16 : 10　宽屏</option><option value="square">1 : 1　方形</option><option value="tall">10 : 16　竖屏</option><option value="landscape">3 : 2　横版</option>
+<option value="hd">16 : 9　横屏</option><option value="phone">9 : 16　手机</option>
+<option value="classic">4 : 3　横版</option><option value="vertical">3 : 4　竖版</option>
+<option value="custom">自定义宽高</option></select></label>
+<label id="sizeChoices">分辨率<select id="size"></select></label>
+<button class="text accent" id="swap" hidden>交换宽高</button>
 </div>
+<div id="customSize" hidden>
+<div class="grid">
+<label>宽度（像素）<input id="width" type="number" required value="1024" aria-describedby="sizeRules sizeNote"></label>
+<label>高度（像素）<input id="height" type="number" required value="1024" aria-describedby="sizeRules sizeNote"></label>
+</div>
+<p class="sub" id="sizeRules"></p>
+</div>
+<p class="sub" id="sizeNote" role="status"></p>
 <details id="params"><summary>进阶参数 <span id="info"></span></summary>
 <div class="grid"><label>步数（1–50）<input id="steps" type="number" min="1" max="50" value="28"></label><label>CFG（1–12）<input id="cfg" type="number" step="0.1" min="1" max="12" value="5.5"></label></div>
 <div class="row seed"><label for="seed">种子</label><input id="seed" type="number" min="0" max="4294967295" value="0"><button id="random" title="随机一个种子并固定"><svg><use href="#dice"/></svg>随机</button><label><input id="auto" type="checkbox" checked>每次随机</label></div>
@@ -86,19 +112,21 @@
 <dt>Python</dt><dd id="python"></dd>
 <dt>输出文件夹</dt><dd id="output"></dd>
 </dl>
-<p id="notes"></p>
+<p id="notes"></p><p id="translationDiag"></p>
 <p>请先启动本机 ComfyUI。路径或端口有变动，可按 README 在面板目录配置 <code>.firefly-local.json</code> 后重启面板。</p>
 <button id="retry" class="accent"><svg><use href="#reset"/></svg>重新检查</button></dialog>
 <dialog id="manual"><div class="row"><h2>第一次绘图</h2><button class="close" aria-label="关闭">×</button></div>
 <p>1　先启动 ComfyUI。点击右上角连接状态可检查服务和模型。</p>
-<p>2　选择预设和完整的 SDXL 类模型。模型名称来自本机 ComfyUI，不能仅凭文件名确认架构。面板不会自动下载模型或安装节点。风格和构图按钮会增删对应的英文词，不会自动翻译中文。切换预设会保留手动编辑的描述。</p>
+<p>2　选择预设和完整的 SDXL 类模型。模型名称来自本机 ComfyUI，不能仅凭文件名确认架构。面板不会自动下载模型或安装节点。风格和构图按钮会增删英文词。输入中文后可核对、修改英文预览，改动原文会重新翻译。关闭「中文自动翻译」可按原文绘图。</p>
+<p>中文翻译在本机运行。首次使用请运行面板文件夹中的 <code>Install_Translation.cmd</code> 联网安装，再刷新页面。纯英文绘图无需安装。「取消翻译」会关闭自动翻译，保留原文。重新勾选即可恢复。</p>
+<p>画面比例有九种，每种提供标准、省显存和高精细三档。选择「自定义宽高」可按 64 像素调节。高分辨率可能超出显存。</p>
 <p>3　点击「开始绘图」，等待模型加载和绘制。显存紧张时，选择带「省显存」的尺寸。Q 版会额外抠图，棋盘格表示透明区域。</p>
 <p>4　点击成图可放大。原图已自动保存到 ComfyUI 输出目录下的 Firefly 文件夹。「另存原图」可保存额外副本，请在弹窗中选择保存位置，或先确认浏览器下载设置。PNG 可能包含提示词和参数。</p>
-<p>5　选择历史作品，点「复用参数」可恢复当时的提示词、模型与固定种子。可在「隐私设置」关闭本地记录。刷新后会查询本面板的未完成任务，不会自动重发。</p></dialog>
+<p>5　选择历史作品，点「复用参数」可恢复当时的原文、英文预览、模型、尺寸与固定种子。可在「隐私设置」关闭本地记录。刷新后会查询本面板的未完成任务，不会自动重发。</p></dialog>
 <dialog id="local" aria-labelledby="privacyTitle">
 <div class="row"><h2 id="privacyTitle">本地记录与隐私</h2><button class="close" aria-label="关闭">×</button></div>
 <p id="policy"></p>
-<p>本面板只在本机处理数据。启用保存时，草稿、任务和最近 12 次成图记录会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、模型和种子。共用电脑时建议关闭。</p>
+<p>本面板只在本机处理数据。启用保存时，草稿、任务和最近 12 次成图记录会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、英文预览、模型和种子。共用电脑时建议关闭。</p>
 <p>清除或切换设置不会删除 ComfyUI 的历史、PNG 文件及其元数据。</p>
 <div class="actions"><button class="closeAction">取消</button><button class="accent" id="apply"></button></div>
 </dialog>

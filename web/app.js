@@ -5,8 +5,7 @@ const samples = {
   wide:['wide','masterpiece, best quality, anime scenery, no humans, mountain lake, pine forest, full moon, aurora, fireflies, reflections, panoramic view','极光下的山湖、松林和月亮倒影'],
   chibi:['square','masterpiece, best quality, chibi, cute white kitten, green scarf, sitting, full body, centered, simple background, white background','系着绿围巾的白猫，全身居中，纯色背景便于抠图']
 };
-const sizes = {portrait:[[1024,1536],[768,1152]],wide:[[1536,960],[1280,800]],
-  square:[[1024,1024],[768,768]],tall:[[960,1536],[800,1280]],landscape:[[1536,1024],[1152,768]]};
+let sizes, sizeLimits;
 const presets = [...document.querySelectorAll('[data-p]')];
 const tags = [];
 
@@ -23,8 +22,7 @@ function message(txt){
   if(!$('message').open) $('message').showModal();
 }
 
-async function request(path,body,timeout=10000,keepalive=false){
-  const controller=new AbortController();
+async function request(path,body,timeout=10000,keepalive=false,controller=new AbortController()){
   const timer=setTimeout(()=>controller.abort(),timeout);
   try{
     const options={signal:controller.signal,redirect:'error',cache:'no-store',keepalive};
@@ -59,11 +57,12 @@ function available(){
   $('controls').disabled=blocked;
   $('clear').disabled=$('privacy').disabled=blocked || busy;
   $('reuse').disabled=blocked || !selected;
-  $('run').disabled=blocked || busy || checking || !!issue();
+  const note=issue();
+  const reason=note||sizeProblem()||translationProblem();
+  $('run').disabled=blocked || busy || checking || !!reason;
   $('run').classList.toggle('busy',busy);
   $('run').querySelector('span').textContent=busy?$('state').textContent:'开始绘图';
-  const note=issue();
-  $('notice').textContent=checking || busy?'':note;
+  $('notice').textContent=checking || busy?'':reason;
   $('modelHint').textContent=health && !stale && note?note:modelHint;
   $('modelHint').classList.toggle('attention',!!health && !stale && !!note);
   $('cutRow').hidden=preset!=='chibi';
@@ -129,19 +128,154 @@ function update(){
   $('seed').disabled=$('auto').checked;
   $('info').textContent=$('steps').value+' 步 · CFG '+$('cfg').value+' · '+($('auto').checked?'随机种子':'固定种子');
   if(!selected){
-    $('dimensions').textContent=dims().join(' × ');
+    $('dimensions').textContent=sizeProblem()?'':dims().join(' × ');
     $('filename').textContent=$('checkpoint').value||'等待选择模型';
   }
 }
-function dims(){return sizes[$('ratio').value][+$('size').value];}
-function reloadSizes(){
-  $('size').replaceChildren(...sizes[$('ratio').value].map((d,i)=>new Option(d.join(' × ')+(i?' 省显存':''),i)));
-  update();
+function isCustom(){return $('ratio').value==='custom';}
+function dims(){
+  if(isCustom()) return [$('width').valueAsNumber,$('height').valueAsNumber];
+  return sizes[$('ratio').value][+$('size').value];
 }
+function sizeProblem(){
+  if(!sizeLimits) return '正在读取画布设置…';
+  const {min,max,step,pixels}=sizeLimits;
+  const [w,h]=dims();
+  if(isCustom() && [w,h].some(n=>!Number.isInteger(n) || n<min || n>max || n%step!==0)){
+    return '请填写 '+min+'–'+max+' 之间的 '+step+' 倍数，如 768、1024 或 1536。';
+  }
+  return w*h>pixels?'总像素超过 '+pixels.toLocaleString('en-US')+'，请减小宽度或高度。':'';
+}
+function updateSize(){
+  const [w,h]=dims();
+  const error=sizeProblem();
+  $('sizeNote').textContent=error || (w*h>sizeLimits.warn?'高分辨率会占用更多显存，显存不足时请调小尺寸。':'');
+  for(const key of ['width','height']) $(key).setAttribute('aria-invalid',!!error);
+  update();
+  available();
+}
+function reloadSizes(index=0){
+  const custom=isCustom();
+  $('sizeChoices').hidden=custom;
+  $('swap').hidden=$('customSize').hidden=!custom;
+  if(!custom){
+    const levels=['标准','省显存','高精细'];
+    const options=sizes[$('ratio').value].map((pair,i)=>new Option(pair.join(' × ')+' '+levels[i],i));
+    $('size').replaceChildren(...options);
+    $('size').value=index;
+  }
+  updateSize();
+}
+function restoreSize(p){
+  if(!p.custom){
+    for(const [ratio,choices] of Object.entries(sizes)){
+      const index=choices.findIndex(([w,h])=>w===p.width && h===p.height);
+      if(index<0) continue;
+      $('ratio').value=ratio;
+      reloadSizes(index);
+      return;
+    }
+  }
+  $('ratio').value='custom';
+  $('width').value=p.width;
+  $('height').value=p.height;
+  reloadSizes();
+}
+
+const chinese=/[\u3400-\u9fff\uf900-\ufaff]/;
+// Match firefly_translation.PROTECTED so Chinese resource names never require a model.
+const directives=/<[^<>\r\n]+>|__[^_\r\n]+(?:_[^_\r\n]+)*__|embedding:[^\s,，、。！？；:()\[\]{}<>]+/gi;
+let translation={ready:false,message:''}, translationTimer, translationRequest;
+let currentSource=null, previewReady=false;
+function prompts(){return {positive:$('pos').value,negative:$('neg').value};}
+function containsChinese(p){return [p.positive,p.negative].some(s=>chinese.test(s.replace(directives,'')));}
+function translateNeeded(){return $('translate').checked && containsChinese(prompts());}
+function translated(){
+  return previewReady && translateNeeded()?{positive:$('positiveEn').value,negative:$('negativeEn').value}:null;
+}
+function translationProblem(){
+  if(!translateNeeded()) return '';
+  if(!previewReady) return '英文预览未就绪，可关闭中文自动翻译以使用原文。';
+  return $('positiveEn').value.trim()?'':'请填写正向英文预览。';
+}
+function previewChanged(){
+  const p=translated();
+  const note=translationProblem() || (p && containsChinese(p)?'预览仍含中文，请核对专有名词。':'');
+  $('englishNote').textContent=note||'绘图使用上面的英文。修改原文或重新翻译会替换预览。';
+  $('englishNote').classList.toggle('attention',!!note);
+  available();
+}
+function translationStatus(text,attention=false){
+  $('translationStatus').textContent=text;
+  $('translationStatus').classList.toggle('attention',attention);
+  available();
+}
+function showEnglish(p){
+  $('positiveEn').value=p.positive;
+  $('negativeEn').value=p.negative;
+  previewReady=true;
+  $('english').hidden=false;
+  translationStatus('');
+  previewChanged();
+}
+
+// A different source object invalidates both scheduled and in-flight translations,
+// including an A → B → A edit or restoration of a different record with identical text.
+function syncTranslation({restore,force=false}={}){
+  const source={...prompts(),enabled:$('translate').checked};
+  if(!restore && !force && currentSource && currentSource.positive===source.positive &&
+     currentSource.negative===source.negative && currentSource.enabled===source.enabled) return;
+  currentSource=source;
+  clearTimeout(translationTimer);
+  translationRequest?.abort();
+  translationRequest=null;
+  previewReady=false;
+  $('positiveEn').value=$('negativeEn').value='';
+  $('english').hidden=true;
+  const needed=translateNeeded();
+  $('translationMode').hidden=needed;
+  $('translationMode').textContent=source.enabled?'仅在本机处理':'按原文绘图';
+  $('cancelTranslation').hidden=$('retranslate').hidden=!needed;
+  $('retranslate').disabled=false;
+  if(!needed) return translationStatus('');
+  if(restore?.translated){
+    $('retranslate').disabled=!translation.ready;
+    return showEnglish(restore.translated);
+  }
+  if(!translation.ready && !force){
+    return translationStatus(translation.message||'请运行 Install_Translation.cmd 后刷新页面。',true);
+  }
+  translationStatus('等待本机翻译…');
+  translationTimer=setTimeout(()=>translateSource(source),force?0:550);
+}
+async function translateSource(source){
+  if(source!==currentSource || !translateNeeded()) return;
+  translationRequest=new AbortController();
+  $('retranslate').disabled=true;
+  translationStatus('正在本机翻译，首次加载可能较慢…');
+  try{
+    const {positive,negative}=source;
+    const result=await request('translate',{positive,negative},70000,false,translationRequest);
+    if(source!==currentSource) return;
+    if(typeof result.positive!=='string' || typeof result.negative!=='string'){
+      throw Error('翻译结果格式异常。');
+    }
+    translation.ready=true;
+    $('translationDiag').textContent='本机翻译　已就绪';
+    showEnglish(result);
+    changed();
+  }catch(err){
+    if(source===currentSource) translationStatus(err.message,true);
+  }finally{
+    if(source===currentSource) $('retranslate').disabled=false;
+  }
+}
+
 function words(){return $('pos').value.split(',').map(x=>x.trim()).filter(Boolean);}
-function sync(){
+function sync(restore){
   for(const [button,tag] of tags) button.setAttribute('aria-pressed',words().includes(tag));
-  $('explain').textContent=($('pos').value===samples[preset][1]?'示例 · '+samples[preset][2]+'。':'')+'英文提示词，中文不自动翻译。';
+  $('explain').textContent=($('pos').value===samples[preset][1]?'示例 · '+samples[preset][2]+'。':'')+'可用中文或英文描述，英文逗号分隔关键词。';
+  syncTranslation({restore});
 }
 function select(p,force=false){
   const replace=force||!$('pos').value.trim()||$('pos').value===samples[preset][1];
@@ -154,6 +288,8 @@ function select(p,force=false){
   sync(); available();
 }
 function reset(){
+  $('translate').checked=true;
+  $('width').value=$('height').value=1024;
   $('neg').value='worst quality, low quality, blurry, bad anatomy, extra fingers, watermark, signature, text';
   $('steps').value=28; $('cfg').value=5.5; $('auto').checked=true; $('seed').value=random();
   select('portrait',true);
@@ -175,7 +311,8 @@ function addTags(id,map){
 
 function values(){
   const [width,height]=dims();
-  return {preset,positive:$('pos').value,negative:$('neg').value,width,height,
+  return {preset,...prompts(),width,height,custom:isCustom(),
+    translate:$('translate').checked,translated:translated(),
     steps:+$('steps').value,cfg:+$('cfg').value,seed:+$('seed').value,auto:$('auto').checked,
     checkpoint:$('checkpoint').value,background:$('background').value};
 }
@@ -186,15 +323,9 @@ function restore(p,reuse=false){
   $('neg').value=p.negative;
   for(const key of ['steps','cfg','seed']) $(key).value=p[key];
   $('auto').checked=!reuse && p.auto;
-  for(const [ratio,choices] of Object.entries(sizes)){
-    const index=choices.findIndex(([w,h])=>w===p.width && h===p.height);
-    if(index<0) continue;
-    $('ratio').value=ratio;
-    reloadSizes();
-    $('size').value=index;
-    break;
-  }
-  sync();
+  $('translate').checked=p.translate??!containsChinese(p);
+  restoreSize(p);
+  sync(p);
   fillModels(p);
 }
 
@@ -228,7 +359,7 @@ function changed(){
 function flush(){
   clearTimeout(saveTimer);
   if(!dirty || stale || !enabled) return saveChain;
-  if(['steps','cfg','seed'].some(key=>!$(key).value || !$(key).checkValidity())){
+  if(sizeProblem() || ['steps','cfg','seed'].some(key=>!$(key).value || !$(key).checkValidity())){
     storageStatus('请检查参数，草稿尚未保存');
     return saveChain;
   }
@@ -340,7 +471,7 @@ async function loadImage(item){
 function description(item){
   const p=item.p;
   const time=new Date(item.time*1000).toLocaleString('zh-CN',{hour12:false});
-  return [time,labels[p.preset],p.steps+' 步','CFG '+p.cfg,p.checkpoint,
+  return [time,labels[p.preset],p.width+' × '+p.height,p.steps+' 步','CFG '+p.cfg,p.checkpoint,
     p.preset==='chibi'?p.background:''].filter(Boolean).join(' · ');
 }
 
@@ -488,6 +619,14 @@ async function recover(reason=''){
   enabled=data.enabled;
   warning(data);
   if(first){
+    sizes=data.sizes;
+    sizeLimits=data.sizeLimits;
+    const {min,max,step,pixels}=sizeLimits;
+    for(const key of ['width','height']) Object.assign($(key),{min,max,step});
+    $('sizeRules').textContent='每边 '+min+'–'+max+'，须为 '+step+' 的倍数，总计不超过 '+pixels.toLocaleString('en-US')+' 像素。';
+    translation=data.translation||translation;
+    $('translationDiag').textContent='本机翻译　'+(translation.message||(translation.ready?'已就绪':'未安装'));
+    reset();
     storageStatus();
     const p=data.draft||data.active?.p;
     if(p) restore(p);
@@ -500,7 +639,7 @@ async function recover(reason=''){
 }
 
 async function generate(){
-  if($('run').disabled || busy || checking || issue()) return;
+  if($('run').disabled || busy || checking || issue() || sizeProblem() || translationProblem()) return;
   if(!$('pos').value.trim()) return message('先填入画面描述，或点击「填入示例」。');
   for(const key of ['steps','cfg','seed']){
     const input=$(key);
@@ -573,9 +712,27 @@ $('result').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(
 $('full').onclick=()=>$('zoom').close();
 $('defaults').onclick=()=>{reset();changed();};
 $('example').onclick=()=>{$('pos').value=samples[preset][1];sync();changed();};
-$('pos').oninput=sync;
-$('ratio').onchange=reloadSizes;
-for(const key of ['steps','cfg','auto','size']) $(key).oninput=update;
+$('pos').oninput=()=>sync();
+$('neg').oninput=()=>syncTranslation();
+$('translate').onchange=()=>syncTranslation();
+$('cancelTranslation').onclick=()=>{
+  $('translate').checked=false;
+  syncTranslation();
+  translationStatus('已取消翻译，绘图将使用原文。');
+  changed();
+};
+$('retranslate').onclick=()=>{syncTranslation({force:true});changed();};
+$('positiveEn').oninput=$('negativeEn').oninput=previewChanged;
+$('ratio').onchange=()=>reloadSizes();
+$('size').oninput=$('width').oninput=$('height').oninput=updateSize;
+$('swap').onclick=()=>{
+  const w=$('width').value;
+  $('width').value=$('height').value;
+  $('height').value=w;
+  updateSize();
+  changed();
+};
+for(const key of ['steps','cfg','auto']) $(key).oninput=update;
 for(const key of ['checkpoint','background']) $(key).onchange=()=>{
   $(key).title=$(key).value;
   update();
@@ -615,6 +772,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();})
 window.addEventListener('pagehide',()=>flush());
 addTags('styles',{'水彩':'watercolor','赛璐璐':'cel shading','柔光':'soft lighting','梦幻':'dreamy atmosphere'});
 addTags('composition',{'特写':'close-up','半身':'upper body','全身':'full body','居中':'centered'});
-reset();
 recover();
 check();
