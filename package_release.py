@@ -1,0 +1,39 @@
+"""Create a self-contained source ZIP without collecting user files or Git metadata."""
+from pathlib import Path
+import re
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+FILES = (
+    'VERSION', 'LICENSE', 'README.md', 'CHANGELOG.md', '快速指南.txt', 'docs/preview.png',
+    'Start_Firefly.cmd', 'panel.py', 'firefly_models.py', 'firefly_paths.py', 'firefly_state.py',
+    'web/app.js', 'web/index.html', 'web/style.css', 'web/lake.svg', 'web/logo.svg',
+    'tests/test_models.py', 'tests/test_panel.py', 'tests/test_paths.py', 'tests/test_release.py',
+    'package_release.py', '.github/workflows/test.yml', '.gitignore', '.gitattributes',
+)
+
+
+def build(root=ROOT):
+    version = (root / 'VERSION').read_text(encoding='ascii').strip()
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        raise ValueError('版本号无效')
+    files = {}
+    for name in FILES:
+        path = root / name
+        if path.resolve() != path or not path.is_file():
+            raise ValueError('请检查公开文件 ' + name)
+        data = path.read_bytes()
+        if not name.endswith('.png'):
+            data = data.replace(b'\r\n', b'\n')
+            if name.endswith(('.cmd', '.txt')):
+                data = data.replace(b'\n', b'\r\n')
+        files[name] = data
+    destination = root / f'FireflyDrawingPanel-{version}.zip'
+    with zipfile.ZipFile(destination, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in files.items():
+            archive.writestr('FireflyDrawingPanel/' + name, data)
+    return destination
+
+
+if __name__ == '__main__':
+    print(build())

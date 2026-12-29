@@ -4,9 +4,11 @@ __pycache__/
 .env
 .env.*
 .firefly-*/
+.firefly-local.json
 *.log
 .DS_Store
 Thumbs.db
 output/
 outputs/
 downloads/
+*.zip

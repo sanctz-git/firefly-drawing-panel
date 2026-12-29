@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>萤火绘图台 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<title>萤火绘图台 1.1.0 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 13Q10 13 10 22Q11 13 18 13Q11 12 10 3ZM19 2V8M16 5H22"/></symbol>
@@ -13,11 +13,11 @@
 <symbol id="image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M3 18L9 12 12 15 16 10 22 16"/><circle cx="8" cy="8" r="1.4"/></symbol>
 </svg>
 <header><div class="wrap bar">
-<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台</span></div>
+<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.1.0</span></div>
 <div class="links"><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
-<button id="guide"><svg><use href="#help"/></svg>指南</button></div></div></header>
+<button id="guide" aria-label="使用指南"><svg><use href="#help"/></svg>指南</button></div></div></header>
 <main class="wrap">
-<section class="card controls">
+<fieldset class="card controls" id="controls" aria-label="绘图设置" disabled>
 <div class="row"><h2><b>01</b>选择预设</h2><button id="defaults" class="text"><svg><use href="#reset"/></svg>恢复默认</button></div>
 <div class="presets">
 <button data-p="portrait"><svg viewBox="0 0 56 50" class="art">
@@ -30,6 +30,11 @@
 <strong>桌面壁纸</strong><small>1536 × 960</small></button>
 <button data-p="chibi"><svg class="art" viewBox="0 0 56 50"><path fill="#e9d8fd" d="M9 23L9 6Q10 3 22 14H34Q47 3 47 7V25C58 54 -2 54 9 23"/><path fill="#e9a0bc" d="M13 10L19 16 13 18ZM43 10L37 16 43 18Z"/><g fill="#402d56"><ellipse cx="19" cy="28" rx="2" ry="3"/><ellipse cx="37" cy="28" rx="2" ry="3"/></g><path stroke="#644671" fill="none" stroke-width="1.6" d="M23 31Q25 35 28 31Q31 35 33 31"/><path stroke="#f49cb6" stroke-width="3" d="M12 33h6M38 33h6"/></svg>
 <strong>Q 版透明</strong><small>1024 × 1024</small></button>
+</div>
+<div class="models">
+<label>绘图模型<select id="checkpoint"><option value="">等待读取模型…</option></select></label>
+<label id="cutRow" hidden>抠图模型<select id="background"><option value="">等待读取模型…</option></select></label>
+<p class="sub" id="modelHint">请选择自带 CLIP 和 VAE 的完整模型，如 SDXL。实际兼容性需出图确认。</p>
 </div>
 <div class="row"><h2><b>02</b>描述画面</h2><button class="text accent" id="example">填入示例</button></div>
 <textarea id="pos" aria-label="正向提示词" maxlength="3000" placeholder="输入英文提示词，用逗号分隔…"></textarea>
@@ -47,29 +52,66 @@
 <p class="sub">步数越多越慢，CFG 越高越强调提示词。固定种子便于对比。</p></details>
 <button id="run" disabled><svg><use href="#spark"/></svg><span>开始绘图</span></button>
 <p id="notice" role="status"></p>
-</section>
+<p id="warning" role="alert"></p>
+<div class="row storage"><span id="saved" role="status">正在读取本地记录…</span><button class="text" id="privacy">隐私设置</button></div>
+</fieldset>
 <section class="card preview">
 <div class="row"><h2><svg><use href="#image"/></svg>作品预览</h2><span id="state" role="status">等待绘图</span></div>
+<div id="recovery" hidden>
+<p id="problem" role="status"></p>
+<div class="row"><button id="resume" class="text accent">继续查询</button><button id="forget" class="text" hidden>停止跟踪</button></div>
+</div>
 <div class="frame" id="frame">
 <div id="cover"><span>内置插画</span><div><h3>月下流萤</h3><p>点击「开始绘图」，你的作品将显示在这里</p></div></div>
 <img alt="绘图结果，点击放大" id="result" hidden tabindex="0" role="button">
 </div>
-<div class="row" id="meta"><span id="filename">Illustrious XL v1.0</span><span id="dimensions"></span></div>
+<div class="row" id="meta"><span id="filename">等待选择模型</span><span id="dimensions"></span></div>
 <div class="actions"><button id="open"><svg><use href="#folder"/></svg>打开输出目录</button>
-<a id="save" aria-disabled="true"><svg><use href="#download"/></svg>保存原图</a></div>
-<div class="row recent"><h2>本次作品</h2><span id="count">0 / 12</span></div><div id="history"></div>
+<button id="save" title="另存一份 PNG，请确认保存位置" disabled><svg><use href="#download"/></svg>另存原图</button></div>
+<div class="row recent">
+<h2>生成历史 <span id="count">0 / 12</span></h2>
+<button class="text accent" id="reuse" disabled><svg><use href="#reset"/></svg>复用参数</button>
+<button class="text" id="clear" disabled>清除记录</button>
+</div>
+<div id="history" aria-label="最近的作品"></div>
+<p class="sub" id="recordInfo" role="status">选中作品后可复用提示词、模型、参数和种子。</p>
 </section>
 </main>
 <dialog id="diag"><div class="row"><h2>连接诊断</h2><button class="close" aria-label="关闭">×</button></div>
-<p>本机服务　127.0.0.1:8188</p><p id="version"></p><p id="base"></p><p id="cut"></p>
-<p>若未连接，请先运行 <code>G:\ComfyUI\Start_ComfyUI.cmd</code>，待启动完成后重新检查。</p>
+<p id="version">正在检查本机服务…</p>
+<p id="base"></p><p id="cut"></p>
+<dl>
+<dt>本机地址</dt><dd id="address"></dd>
+<dt>ComfyUI</dt><dd id="root"></dd>
+<dt>Python</dt><dd id="python"></dd>
+<dt>输出文件夹</dt><dd id="output"></dd>
+</dl>
+<p id="notes"></p>
+<p>请先启动本机 ComfyUI。路径或端口有变动，可按 README 在面板目录配置 <code>.firefly-local.json</code> 后重启面板。</p>
 <button id="retry" class="accent"><svg><use href="#reset"/></svg>重新检查</button></dialog>
 <dialog id="manual"><div class="row"><h2>第一次绘图</h2><button class="close" aria-label="关闭">×</button></div>
 <p>1　先启动 ComfyUI。点击右上角连接状态可检查服务和模型。</p>
-<p>2　选择预设，试试英文示例。风格和构图按钮会增删对应的英文词，不会自动翻译中文。切换预设会保留手动编辑的描述。</p>
+<p>2　选择预设和完整的 SDXL 类模型。模型名称来自本机 ComfyUI，不能仅凭文件名确认架构。面板不会自动下载模型或安装节点。风格和构图按钮会增删对应的英文词，不会自动翻译中文。切换预设会保留手动编辑的描述。</p>
 <p>3　点击「开始绘图」，等待模型加载和绘制。显存紧张时，选择带「省显存」的尺寸。Q 版会额外抠图，棋盘格表示透明区域。</p>
-<p>4　点击成图可放大。原图已自动保存到 ComfyUI 输出目录下的 Firefly 文件夹。「保存原图」可另存一份。PNG 可能包含提示词和参数。</p>
-<p>本页仅保留最近 12 张预览，刷新会清空预览，不影响磁盘文件和已提交的任务。</p></dialog>
+<p>4　点击成图可放大。原图已自动保存到 ComfyUI 输出目录下的 Firefly 文件夹。「另存原图」可保存额外副本，请在弹窗中选择保存位置，或先确认浏览器下载设置。PNG 可能包含提示词和参数。</p>
+<p>5　选择历史作品，点「复用参数」可恢复当时的提示词、模型与固定种子。可在「隐私设置」关闭本地记录。刷新后会查询本面板的未完成任务，不会自动重发。</p></dialog>
+<dialog id="local" aria-labelledby="privacyTitle">
+<div class="row"><h2 id="privacyTitle">本地记录与隐私</h2><button class="close" aria-label="关闭">×</button></div>
+<p id="policy"></p>
+<p>本面板只在本机处理数据。启用保存时，草稿、任务和最近 12 次成图记录会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、模型和种子。共用电脑时建议关闭。</p>
+<p>清除或切换设置不会删除 ComfyUI 的历史、PNG 文件及其元数据。</p>
+<div class="actions"><button class="closeAction">取消</button><button class="accent" id="apply"></button></div>
+</dialog>
+<dialog id="stop" aria-labelledby="stopTitle">
+<div class="row"><h2 id="stopTitle">停止跟踪这次任务？</h2><button class="close" aria-label="关闭">×</button></div>
+<p>请先核对 ComfyUI 队列、历史和输出目录。停止跟踪不会中止绘图，之后重新提交可能生成重复作品。</p>
+<div class="actions"><button class="closeAction">返回</button><button class="accent" id="confirmStop">已核对，停止跟踪</button></div>
+</dialog>
+<dialog id="downloadNote" aria-labelledby="downloadTitle">
+<div class="row"><h2 id="downloadTitle">确认下载位置</h2><button class="close" aria-label="关闭">×</button></div>
+<p>原图已由 ComfyUI 保存。浏览器会按下载设置另存一份副本，默认文件夹可能位于 C 盘。如需存到 G 盘，请先在浏览器设置中开启下载前询问保存位置，或直接打开输出目录。</p>
+<div class="actions"><button class="closeAction">取消</button><button class="accent" id="downloadCopy">继续下载</button></div>
+</dialog>
 <dialog id="zoom"><button class="close" aria-label="关闭大图">×</button><img id="full" alt="原图预览"></dialog>
 <dialog id="message"><div class="row"><h2>提示</h2><button class="close" aria-label="关闭">×</button></div><p id="reason"></p></dialog>
 </body></html>

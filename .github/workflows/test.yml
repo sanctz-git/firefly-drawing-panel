@@ -1,0 +1,27 @@
+name: Firefly tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test isolated loopback service, paths and workflows
+        run: python -I -B -S -X utf8 -m unittest discover -s tests -v
+      - name: Check browser script syntax
+        run: node --check web/app.js
