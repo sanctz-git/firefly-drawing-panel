@@ -5,10 +5,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 FILES = (
-    'VERSION', 'LICENSE', 'README.md', 'CHANGELOG.md', '快速指南.txt', 'docs/preview.png',
+    'VERSION', 'LICENSE', 'README.md', 'CHANGELOG.md', '快速指南.txt', 'docs/preview.png', 'docs/快进发布清单.md',
     'Start_Firefly.cmd', 'panel.py', 'firefly_models.py', 'firefly_paths.py', 'firefly_startup.py', 'firefly_state.py',
     'Install_Translation.cmd', 'install_translation.py', 'translation_worker.py',
     'firefly_translation.py', 'tests/test_translation.py', 'tests/test_startup.py',
+    'firefly_images.py', 'tests/test_images.py', 'tests/test_queue.py',
+    'web/gallery.js', 'web/gallery.css', 'web/queue.js', 'web/queue.css',
     'web/app.js', 'web/index.html', 'web/style.css', 'web/lake.svg', 'web/logo.svg',
     'tests/test_models.py', 'tests/test_panel.py', 'tests/test_paths.py', 'tests/test_release.py',
     'package_release.py', '.github/workflows/test.yml', '.gitignore', '.gitattributes',
