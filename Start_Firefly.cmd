@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Firefly Drawing Panel 1.1.1
+title Firefly Drawing Panel 1.1.2
 cd /d "%~dp0" || exit /b 1
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PYLAUNCHER_ALLOW_INSTALL="
@@ -8,8 +8,8 @@ set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
 set "EMBED="
 if defined FIREFLY_PYTHON goto custom
 
-rem Prefer a sibling portable distribution, then conventional local locations.
-for %%R in (".." "..\ComfyUI_windows_portable" "..\..\ComfyUI_windows_portable" "%~d0\ComfyUI\ComfyUI_windows_portable" "%~d0\ComfyUI_windows_portable" "G:\ComfyUI\ComfyUI_windows_portable" "G:\ComfyUI_windows_portable") do (
+rem Bootstrap the panel. Its Python checks the configured ComfyUI independently.
+for %%R in (".." "..\ComfyUI_windows_portable" "..\..\ComfyUI_windows_portable" "%~d0\ComfyUI\ComfyUI_windows_portable" "%~d0\ComfyUI_windows_portable") do (
     if exist "%%~fR\ComfyUI\main.py" if exist "%%~fR\ComfyUI\folder_paths.py" (
         for %%P in (python_embeded python_embedded) do if exist "%%~fR\%%P\python.exe" (
             set "EMBED=%%~fR\%%P\python.exe"
@@ -22,6 +22,23 @@ py -3 -I -B -S -c "import sys; sys.exit(sys.version_info < (3,9))" >nul 2>&1
 if not errorlevel 1 goto launcher
 python -I -B -S -c "import sys; sys.exit(sys.version_info < (3,9))" >nul 2>&1
 if not errorlevel 1 goto normal
+if defined FIREFLY_COMFY_PYTHON (
+    setlocal EnableDelayedExpansion
+    set "FIREFLY_PYTHON=!FIREFLY_COMFY_PYTHON!"
+    goto custom
+)
+rem Last resort for a portable installation on another drive without system Python.
+for /f "delims=" %%D in ('%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.DriveType -in 2,3 -and $d.IsReady) { $d.Name } }"') do (
+    for %%R in ("%%DComfyUI\ComfyUI_windows_portable" "%%DComfyUI_windows_portable") do (
+        if exist "%%~fR\ComfyUI\main.py" if exist "%%~fR\ComfyUI\folder_paths.py" (
+            for %%P in (python_embeded python_embedded) do if exist "%%~fR\%%P\python.exe" (
+                set "EMBED=%%~fR\%%P\python.exe"
+                call :probe
+                if not errorlevel 1 goto portable
+            )
+        )
+    )
+)
 goto missing
 
 :custom
@@ -33,7 +50,7 @@ if not "!EMBED:~1,2!"==":\" goto missing
 if not exist "!EMBED!" goto missing
 "!EMBED!" -I -B -S -c "import sys; sys.exit(sys.version_info < (3,9))" >nul 2>&1
 if errorlevel 1 goto missing
-"!EMBED!" -I -B -S "panel.py"
+"!EMBED!" -I -B -S -X utf8 "panel.py" --start-comfy
 goto done
 
 :probe
@@ -41,13 +58,13 @@ goto done
 exit /b %errorlevel%
 
 :portable
-"%EMBED%" -I -B -S "panel.py"
+"%EMBED%" -I -B -S -X utf8 "panel.py" --start-comfy
 goto done
 :launcher
-py -3 -I -B -S "panel.py"
+py -3 -I -B -S -X utf8 "panel.py" --start-comfy
 goto done
 :normal
-python -I -B -S "panel.py"
+python -I -B -S -X utf8 "panel.py" --start-comfy
 :done
 if not errorlevel 1 exit /b 0
 if not defined FIREFLY_NO_BROWSER pause

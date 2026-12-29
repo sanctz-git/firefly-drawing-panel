@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import select
 import socket
 import sys
@@ -18,10 +19,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import firefly_paths
 import firefly_translation
+import firefly_startup as startup
 from firefly_models import Problem, SIZES, SIZE_LIMITS, graph, inspect_models
 from firefly_state import Conflict, Store, identifier, output_file, parameters
 
-VERSION = '1.1.1'
+VERSION = '1.1.2'
 HOST = '127.0.0.1'
 COMFY = firefly_paths.port()
 WEB = HERE / 'web'
@@ -283,6 +285,8 @@ class Panel(BaseHTTPRequestHandler):
         if not self.allowed(post):
             return self.reply({'error': '仅允许本机面板访问。'}, code=403)
         if not post:
+            if self.path == '/instance' and hasattr(self.server, 'instance'):
+                return self.reply(self.server.instance)
             if self.path in STATIC:
                 filename, mime = STATIC[self.path]
                 return self.reply((WEB / filename).read_bytes(), mime)
@@ -391,26 +395,58 @@ def open_panel(port):
         pass
 
 
-def main():
-    global store
+def running_panel(handle):
+    handle.seek(1)
+    try:
+        info = json.loads(handle.read(512))
+        if not isinstance(info, dict):
+            raise ValueError
+        port = info['port']
+        if type(port) is not int or not 1 <= port <= 65535 or info['version'] != VERSION:
+            raise ValueError
+        if info['comfy'] != COMFY:
+            raise startup.StartupError('已运行面板使用不同的 ComfyUI 端口，请先退出旧面板。')
+        if not info['id'] or startup.read_json(port, '/instance', time.monotonic()+3) != info:
+            raise ValueError
+        return port
+    except (KeyError, ValueError, TypeError, OSError, http.client.HTTPException) as exc:
+        raise startup.StartupError('面板实例或版本无法确认，请检查已打开的窗口，未打开未知地址。') from exc
+
+
+def main(one_click=False):
+    global store, COMFY
     DATA.mkdir(exist_ok=True)
     with (DATA / 'panel.lock').open('a+b') as handle:
-        handle.seek(0)
-        if not acquire(handle):
-            handle.seek(1)
-            raw = handle.read(6)
-            if raw.isdigit() and 0 < int(raw) <= 65535:
-                open_panel(int(raw))
+        with (DATA / 'launch.lock').open('a+b') as gate:
+            gate.seek(0)
+            if not acquire(gate):
+                print('此目录已有启动任务，请等待原窗口完成。', flush=True)
                 return
-            raise OSError('面板已在启动，请稍后再试。')
-        with ThreadingHTTPServer((HOST, 0), Panel) as server:
-            store = Store(DATA)
+            if one_click:
+                root, COMFY = startup.settings()
             handle.seek(0)
-            handle.truncate()
-            handle.write(f' {server.server_port}'.encode('ascii'))
-            handle.flush()
+            existing = None if acquire(handle) else running_panel(handle)
+            if one_click:
+                startup.ensure(root, COMFY, DATA)
+            if existing:
+                print('复用本目录已运行的绘图台。', flush=True)
+                open_panel(existing)
+                return
+            server = ThreadingHTTPServer((HOST, 0), Panel)
+            try:
+                store = Store(DATA)
+                server.instance = dict(port=server.server_port, version=VERSION, comfy=COMFY,
+                                       id=secrets.token_hex(16))
+                handle.seek(0)
+                handle.truncate()
+                handle.write(b' ' + json.dumps(server.instance).encode())
+                handle.flush()
+            except BaseException:
+                server.server_close()
+                raise
+        with server:
             open_panel(server.server_port)
-            print('Keep this window open. Ctrl+C to exit.', flush=True)
+            print('保留此窗口。Ctrl+C 退出面板，ComfyUI 独立运行。', flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
@@ -419,7 +455,15 @@ def main():
 
 if __name__ == '__main__':
     try:
-        main()
-    except OSError as exc:
-        print('面板启动失败，请检查本机端口和 .firefly-data 目录写入权限。', exc)
+        main('--start-comfy' in sys.argv)
+    except (OSError, ValueError, startup.StartupError) as exc:
+        message = f'启动失败，请检查本机配置及目录权限。{exc}'
+        print(message, flush=True)
+        log = DATA / 'launcher.log'
+        try:
+            with log.open('a', encoding='utf-8') as stream:
+                print(time.strftime('%Y-%m-%d %H:%M:%S'), message, file=stream)
+            print('错误日志', log)
+        except OSError:
+            pass
         sys.exit(1)
