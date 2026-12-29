@@ -17,6 +17,63 @@ def node(outputs, **required):
             'output': outputs.split()}
 
 
+class Resolutions(unittest.TestCase):
+    def test_ratios_and_quality_levels(self):
+        ratios = {'portrait': (2, 3), 'wide': (16, 10), 'square': (1, 1), 'tall': (10, 16),
+                  'landscape': (3, 2), 'hd': (16, 9), 'phone': (9, 16),
+                  'classic': (4, 3), 'vertical': (3, 4)}
+        self.assertEqual(list(models.SIZES), list(ratios))
+        self.assertEqual(models.HIGH_PIXELS, 1_572_864)
+        for key, (x, y) in ratios.items():
+            with self.subTest(ratio=key):
+                sizes = models.SIZES[key]
+                normal, small, large = [w * h for w, h in sizes]
+                self.assertLess(small, normal)
+                self.assertLessEqual(normal, models.HIGH_PIXELS)
+                self.assertGreater(large, models.HIGH_PIXELS)
+                for width, height in sizes:
+                    self.assertEqual(width * y, height * x)
+                    self.assertEqual((width % 8, height % 8), (0, 0))
+                    models.validate(params(width=width, height=height))
+
+    def test_legacy_sizes_and_drafts(self):
+        legacy = {'portrait': [(1024, 1536), (768, 1152)], 'wide': [(1536, 960), (1280, 800)],
+                  'square': [(1024, 1024), (768, 768)], 'tall': [(960, 1536), (800, 1280)],
+                  'landscape': [(1536, 1024), (1152, 768)]}
+        for key, choices in legacy.items():
+            self.assertEqual(models.SIZES[key][:2], choices)
+            for width, height in choices:
+                old = params(width=width, height=height, seed=4294967295)
+                models.validate(old)
+                models.validate(dict(old, positive=''), draft=True)
+                if width % 64 or height % 64:
+                    with self.assertRaisesRegex(models.Problem, '64'):
+                        models.validate(old, custom=True)
+
+    def test_custom_grid_and_pixel_limit(self):
+        self.assertEqual((models.MIN_SIDE, models.MAX_SIDE, models.MAX_PIXELS), (384, 2048, 3_145_728))
+        for width in range(384, 2049, 64):
+            for height in range(384, 2049, 64):
+                with self.subTest(width=width, height=height):
+                    p = params(width=width, height=height)
+                    if width * height <= 3_145_728:
+                        models.validate(p, custom=True)
+                    else:
+                        with self.assertRaisesRegex(models.Problem, '总像素'):
+                            models.validate(p, custom=True)
+
+    def test_bad_dimensions_fail_before_node_queries(self):
+        for field in ('width', 'height'):
+            for bad in (True, False, None, '768', 768.0, float('nan'), [], {}, -64, 0, 320, 383,
+                        385, 392, 2049, 2112, 10**400):
+                with self.subTest(field=field, value=bad), self.assertRaises(models.Problem):
+                    models.graph(params(**{field: bad}), self.fail)
+        # A side from a non-grid preset does not authorize arbitrary pairs.
+        for width, height in [(1280, 808), (800, 1024), (1024, 1080), (720, 1536)]:
+            with self.subTest(width=width, height=height), self.assertRaisesRegex(models.Problem, '64'):
+                models.validate(params(width=width, height=height), draft=True)
+
+
 class Models(unittest.TestCase):
     def setUp(self):
         self.visited = []
@@ -45,6 +102,16 @@ class Models(unittest.TestCase):
         self.assertEqual(path, '/object_info/' + name)
         self.visited.append(name)
         return {name: self.nodes[name]} if name in self.nodes else {}
+
+    def test_custom_canvas_preserves_prompts_and_batch(self):
+        p = params(preset='chibi', width=448, height=1216, positive='  蓝色, cat  ', negative='模糊, text')
+        g = models.graph(p, self.api)
+        self.assertEqual(g['4']['inputs'], {'width': 448, 'height': 1216, 'batch_size': 1})
+        self.assertEqual(g['2']['inputs']['text'], '  蓝色, cat  ')
+        self.assertEqual(g['3']['inputs']['text'], '模糊, text')
+        self.nodes['EmptyLatentImage']['input']['required']['height'] = ['INT', {'max': 1024}]
+        with self.assertRaisesRegex(models.Problem, 'height'):
+            models.graph(p, self.api)
 
     def test_discovery_and_defaults(self):
         info = models.inspect_models(self.api)
@@ -87,7 +154,7 @@ class Models(unittest.TestCase):
         with self.assertRaisesRegex(models.Problem, '描述'):
             models.validate(params(positive=' '))
         for change in [dict(seed=True), dict(cfg=float('nan')), dict(cfg=float('inf')), dict(cfg=10**400),
-                       dict(width=512), dict(negative='\ud800'), dict(positive='a' * 3001), dict(graph={})]:
+                       dict(width=513), dict(negative='\ud800'), dict(positive='a' * 3001), dict(graph={})]:
             with self.subTest(change=change), self.assertRaises(models.Problem):
                 models.validate(params(**change), draft=True)
 

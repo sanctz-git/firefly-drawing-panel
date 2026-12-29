@@ -3,9 +3,26 @@ import re
 
 CHECKPOINT = 'Illustrious-XL-v1.0.safetensors'
 BIREF = 'birefnet.safetensors'
-SIZES = {'portrait': [(1024, 1536), (768, 1152)], 'wide': [(1536, 960), (1280, 800)],
-         'square': [(1024, 1024), (768, 768)], 'tall': [(960, 1536), (800, 1280)],
-         'landscape': [(1536, 1024), (1152, 768)]}
+MIN_SIDE = 384
+MAX_SIDE = 2048
+SIDE_STEP = 64
+HIGH_PIXELS = 1_572_864
+MAX_PIXELS = 3_145_728
+SIZE_LIMITS = dict(min=MIN_SIDE, max=MAX_SIDE, step=SIDE_STEP, warn=HIGH_PIXELS, pixels=MAX_PIXELS)
+
+# Standard, low VRAM, high detail. Keep the original dimensions for saved jobs.
+SIZES = {
+    'portrait': [(1024, 1536), (768, 1152), (1280, 1920)],
+    'wide': [(1536, 960), (1280, 800), (2048, 1280)],
+    'square': [(1024, 1024), (768, 768), (1536, 1536)],
+    'tall': [(960, 1536), (800, 1280), (1280, 2048)],
+    'landscape': [(1536, 1024), (1152, 768), (1920, 1280)],
+    'hd': [(1536, 864), (1280, 720), (1920, 1080)],
+    'phone': [(864, 1536), (720, 1280), (1080, 1920)],
+    'classic': [(1280, 960), (1024, 768), (1792, 1344)],
+    'vertical': [(960, 1280), (768, 1024), (1344, 1792)],
+}
+_PRESET_SIZES = frozenset(size for choices in SIZES.values() for size in choices)
 BASE = 'CheckpointLoaderSimple CLIPTextEncode EmptyLatentImage KSampler VAEDecode SaveImage'.split()
 EXTRA = 'LoadBackgroundRemovalModel RemoveBackground InvertMask JoinImageWithAlpha'.split()
 _REQUIRED = set('preset positive negative width height steps cfg seed'.split())
@@ -30,15 +47,23 @@ def _safe_model(value):
     return True
 
 
-def validate(p, draft=False):
+def validate(p, draft=False, custom=False):
     if not isinstance(p, dict) or not _REQUIRED <= set(p) <= _REQUIRED | {'checkpoint', 'background'}:
         raise Problem('绘图参数不完整或含有未知选项。')
+    width, height = p['width'], p['height']
+    if any(type(side) is not int or not MIN_SIDE <= side <= MAX_SIDE for side in (width, height)):
+        raise Problem(f'宽度和高度都必须是 {MIN_SIDE}–{MAX_SIDE} 之间的整数。')
+    # Only exact preset pairs (including legacy 1280 × 800) can skip the custom grid.
+    if custom or (width, height) not in _PRESET_SIZES:
+        if width % SIDE_STEP or height % SIDE_STEP:
+            raise Problem(f'自定义尺寸的宽度和高度都必须是 {SIDE_STEP} 的倍数。')
+    if width * height > MAX_PIXELS:
+        raise Problem(f'总像素不能超过 {MAX_PIXELS:,}，请减小宽度或高度。')
     if (p['preset'] not in ('portrait', 'wide', 'chibi') or
-            any(type(p[k]) is not int for k in ('width', 'height', 'steps', 'seed')) or
-            (p['width'], p['height']) not in sum(SIZES.values(), []) or
+            any(type(p[k]) is not int for k in ('steps', 'seed')) or
             not 1 <= p['steps'] <= 50 or not 0 <= p['seed'] <= 4294967295 or
             type(p['cfg']) not in (float, int) or not 1 <= p['cfg'] <= 12):
-        raise Problem('请检查尺寸、步数（1–50）、CFG（1–12）及种子（0–4294967295）。')
+        raise Problem('请检查预设、步数（1–50）、CFG（1–12）及种子（0–4294967295）。')
     for key in ('positive', 'negative'):
         value = p[key]
         if not isinstance(value, str) or len(value) > 3000 or re.search(r'[\0\ud800-\udfff]', value):
