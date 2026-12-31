@@ -5,6 +5,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 FILES = (
+    'docs/editor.png', 'docs/edit-comparison.png',
     'tests/editor_browser.cjs', 'tests/canvas.cjs',
     'firefly_editor.py', 'tests/test_editor.py', 'tests/live_edit.py',
     'web/editor.html', 'web/editor.css', 'web/editor.js', 'web/canvas.js',
