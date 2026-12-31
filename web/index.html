@@ -281,6 +281,7 @@
 <p id="policy"></p>
 <p>本面板只在本机处理数据。启用保存时，草稿、任务队列、失败记录和画廊信息（包括隐藏的作品）会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、英文预览、模型和种子。共用电脑时建议关闭。</p>
 <p>清除记录或切换设置还会清空图像处理选区、批次和临时下载，请先保存结果。不会删除 ComfyUI 的历史、PNG 文件及其元数据。</p>
+<p>AI 编辑即使关闭历史也需要临时写入本机底图和蒙版。任务正常结束后清理，意外退出可能残留。ComfyUI 的预览、输出及历史由本机服务保留。</p>
 <div class="actions"><button class="closeAction">取消</button><button class="accent" id="apply"></button></div>
 </dialog>
 <dialog id="stop" aria-labelledby="stopTitle">

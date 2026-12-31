@@ -79,6 +79,12 @@ def validate_edit(p):
             '编辑最多 36 步，每栏提示词最多 1200 字符。')
 
 
+def pixel_digest(src, mask):
+    digest = hashlib.sha256(src.tobytes())
+    digest.update(mask.tobytes())
+    return digest.hexdigest()
+
+
 def unpack(body):
     require(4 < len(body) <= MAX_BODY)
     n, = struct.unpack_from('>I', body)
@@ -91,11 +97,11 @@ def unpack(body):
     require(isinstance(p, dict) and set(p) == set('checkpoint steps cfg seed positive negative mode denoise feather edges'.split()))
     src = decode(body[4+n:4+n+size])
     raw_mask = body[4+n+size:]
-    require(isinstance(p['edges'], list) and len(p['edges']) == 4 and all(type(k) is int for k in p['edges']))
+    require(isinstance(p['edges'], list) and len(p['edges']) == 4
+            and all(type(k) is int and 0 <= k <= 1024 for k in p['edges']))
     l, t, r, b = p['edges']
-    p.update(preset='edit', width=src.width+l+r, height=src.height+t+b,
-             digest=hashlib.sha256(body[4+n:]).hexdigest())
-    validate_edit(p)
+    p.update(preset='edit', width=src.width+l+r, height=src.height+t+b)
+    dimensions((p['width'], p['height']))
     if p['mode'] in ('style', 'expand'):
         require(not raw_mask)
         mask = Image.new('L', (p['width'], p['height']), 255)
@@ -104,6 +110,8 @@ def unpack(body):
     else:
         mask = decode(raw_mask, src.size)
         require(mask.getbbox(), '请先画出需要重绘的区域。')
+    p['digest'] = pixel_digest(src, mask)
+    validate_edit(p)
     return meta, p, src, mask
 
 
@@ -137,6 +145,22 @@ def work_size(size):
     return tuple(max(64, int(n * scale / 8) * 8) for n in size)
 
 
+def background_seed(pixels, selection):
+    """Pull known colours up an alpha-weighted pyramid, then fill holes from coarse to fine."""
+    known = pixels.copy()
+    known.putalpha(ImageOps.invert(selection))
+    levels = [known]
+    while max(known.size) > 1:
+        size = tuple(max(1, n//2) for n in known.size)
+        known = known.resize(size, Image.Resampling.BILINEAR)
+        levels.append(known)
+    filled = known.convert('RGB') if known.getpixel((0, 0))[3] else Image.new('RGB', (1, 1), '#808080')
+    for level in reversed(levels):
+        filled = filled.resize(level.size, Image.Resampling.BILINEAR)
+        filled.paste(level, mask=level.getchannel('A'))
+    return filled
+
+
 def prepare(src, mask, p):
     # Keep output alpha independent from the inverted alpha mask consumed by LoadImage.
     rgb = Image.new('RGB', src.size, '#808080')
@@ -148,12 +172,11 @@ def prepare(src, mask, p):
         region = mask.point(lambda v: 255 if v else 0)
         # Give the sampler context beyond the feather transition. Never use this for final blending.
         region = region.resize(size, Image.Resampling.BOX).point(lambda v: 255 if v else 0)
+        if p['mode'] in ('remove', 'replace') or (not p['positive'].strip() and p['mode'] != 'expand'):
+            pixels = background_seed(pixels, region)
         radius = max(4, math.ceil(p['feather'] * size[0] / rgb.width))
         for r in range(0, radius, 7):
             region = region.filter(ImageFilter.BoxBlur(min(7, radius-r))).point(lambda v: 255 if v else 0)
-        if p['mode'] == 'remove' or (not p['positive'].strip() and p['mode'] != 'expand'):
-            # Suppress the old subject in the latent before sampling a background.
-            pixels.paste(pixels.filter(ImageFilter.GaussianBlur(max(size)/12)), mask=mask.resize(size))
         pixels.putalpha(ImageOps.invert(region))
     return pixels
 
@@ -369,6 +392,7 @@ def read_source(data, job):
     mask = decode(read('mask.png', MAX_MASK), size)
     l, t, r, b = p['edges']
     require((src.width+l+r, src.height+t+b) == size, '原图与提交尺寸不一致。')
+    require(pixel_digest(src, mask) == p['digest'], '编辑底图或蒙版已更改，已停止处理。')
     return src, mask
 
 
@@ -381,8 +405,12 @@ def stage(root, data, job):
     pixels = prepare(*read_source(data, job), job['p'])
     path = safe(root / 'input') / input_name(job)
     path.parent.mkdir()
-    with (safe(path.parent) / path.name).open('xb') as stream:
-        pixels.save(stream, 'PNG')
+    try:
+        with (safe(path.parent) / path.name).open('xb') as stream:
+            pixels.save(stream, 'PNG')
+    except Exception:
+        unstage(root, job)
+        raise
 
 
 def unstage(root, job):
@@ -411,4 +439,3 @@ def publish(folder, job, result):
         with safe(path, file=True).open('rb') as f:
             require(f.read(len(result)+1) == result, '同名文件已存在，未覆盖。')
     return name
-

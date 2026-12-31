@@ -77,6 +77,23 @@ class Pixels(unittest.TestCase):
         self.assertEqual(fixed.size, (119,101))
         self.assertFalse(fixed.getexif())
 
+    def test_background_seed_excludes_subject(self):
+        pixels = ed.Image.new('RGB', self.src.size, '#093855')
+        pixels.paste('red', mask=self.mask)
+        filled = ed.background_seed(pixels, self.mask)
+        pixels.paste('cyan', mask=self.mask)
+        self.assertEqual(filled.tobytes(), ed.background_seed(pixels, self.mask).tobytes())
+        self.assertLess(filled.getpixel((45,45))[0], 30)
+        self.assertEqual(filled.getpixel((15,15)), (9,56,85))
+
+    def test_oversized_and_animated(self):
+        self.assertRaises(Problem, ed.decode, ed.png(ed.Image.new('L', (2049,80))))
+        self.assertRaises(Problem, ed.decode, ed.png(ed.Image.new('L', (1900,1900))))
+        self.assertRaises(Problem, ed.decode, ed.png(self.src), self.src.size)
+        raw = io.BytesIO()
+        self.src.save(raw, 'PNG', save_all=True, append_images=[ed.Image.new('RGBA', self.src.size)])
+        self.assertRaises(Problem, ed.decode, raw.getvalue())
+
     def test_channel_detection(self):
         for c in (4, 9, 5):
             header = {k: {'shape': s} for k,s in [
@@ -170,6 +187,20 @@ class Ledger(unittest.TestCase):
         self.assertEqual((folder/name).read_bytes(), b'original')
         self.assertRaises(Problem, ed.publish, folder, dict(ticket='../x'), b'bad')
 
+    def test_staged_mask_modified(self):
+        self.enqueue()
+        row = self.store.head()
+        path = ed.source_dir(self.data, row['batch']) / 'mask.png'
+        path.write_bytes(ed.png(ed.Image.new('L', (124,130), 0)))
+        self.assertRaises(Problem, ed.read_source, self.data, row)
+
+    def test_only_cancel_this_edit(self):
+        import test_panel
+        self.enqueue()
+        self.store.enqueue(self.store.revision, 'c'*32, test_panel.params(), 1, True, 8188)
+        self.store.cancel_edit(self.store.revision, 'a'*32)
+        self.assertEqual([r['batch'] for r in self.store.pending], ['c'*32])
+
     def test_full_roundtrip(self):
         from firefly_state import Store
         from firefly_images import image
@@ -183,4 +214,3 @@ class Ledger(unittest.TestCase):
         self.assertTrue(recovered.paused)
         self.assertEqual(len(recovered.pending), 2)
         self.assertEqual(image(recovered.library[0], None, self.data/'Firefly'), result)
-

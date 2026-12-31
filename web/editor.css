@@ -59,7 +59,7 @@ select,textarea,input{width:100%}textarea{resize:vertical;display:block}
 summary{font-size:13px}
 .slider input,input[type=range]{accent-color:var(--mint);padding:0;margin:0}
 .slider output{width:45px;text-align:right;flex:none}
-.numbers{align-items:flex-end}.numbers label:first-child{flex:1}.numbers select{width:86px}
+.numbers{align-items:flex-end}.numbers label:first-child{flex:1}.numbers select{width:82px;display:block}
 #dice{font-size:23px;line-height:1;padding:7px}
 footer{margin-top:auto;padding:12px 18px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{width:100%;margin:8px 0}

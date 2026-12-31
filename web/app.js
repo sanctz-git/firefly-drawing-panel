@@ -336,7 +336,7 @@ function restore(p,reuse=false){
 }
 
 function storageStatus(info){
-  $('saved').textContent=info||(enabled?'本地记录已开启':'仅本次会话 · 不写入磁盘');
+  $('saved').textContent=info||(enabled?'本地记录已开启':'历史仅在本次会话保留');
 }
 function warning(data){
   $('warning').textContent=data.warning||'';

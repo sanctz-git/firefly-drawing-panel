@@ -160,9 +160,15 @@
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
   };
   async function importTicket(ticket){
-    if(!/^[a-f0-9]{32}$/.test(ticket)) return;
-    try{await openFile(await request('image/'+ticket,null));}
+    if(!/^[a-f0-9]{32}$/.test(ticket) || busy || batch) return;
+    busy=true;controls();
+    try{
+      const image=await request('image/'+ticket,null);
+      busy=false;
+      await openFile(image);
+    }
     catch(err){notice(err.message,true);}
+    finally{busy=false;controls();}
   }
   async function gallery(n){
     const seq=++loading;
@@ -195,19 +201,20 @@
   }
   function finish(text,error=false){batch=null;controls();notice(text,error);}
   async function follow(current,initial){
-    let data=initial, seen=new Set();
+    let data=initial, seen=new Set(), missed=false;
     while(batch===current){
       try{
         data??=await request('tasks',{revision});
         const rows=data.rows.filter(row=>row.batch===current);
         for(const row of rows){
           if(row.state==='done'&&!seen.has(row.ticket)){
-            try{await candidate(row);}catch{notice('作品已完成，暂时无法读取，请从画廊打开。',true);}
+            try{await candidate(row);}catch{missed=true;}
             seen.add(row.ticket);
           }
         }
         const active=rows.find(row=>!['done','failed'].includes(row.state));
         const failure=rows.find(row=>row.state==='failed');
+        if(!active && missed) return finish('有作品已完成但预览读取失败，请从画廊打开。',true);
         if(!active) return finish(failure?.error||(seen.size?'生成完成，点击候选比较或接受。':'本批已移除。'),!!failure);
         const stage=active.discard?'等待采样结束后丢弃':active.state==='queued'?
           (data.paused?'已暂停，请在任务队列中继续':'等待提交'):active.state==='uncertain'?'请在任务队列核对状态':'正在本机生成';
@@ -246,6 +253,7 @@
       submitted=true;batch=request_id;notice('正在提交…');
       const data=await request('edit/enqueue',body);
       $('candidates').replaceChildren();
+      $('count').value='1';
       follow(batch,data);
     }catch(err){
       if(submitted && !err.status){

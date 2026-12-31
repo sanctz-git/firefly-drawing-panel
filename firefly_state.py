@@ -366,12 +366,13 @@ class Store:
                 return row and row['batch'] == batch and row['p']['preset'] == 'edit'
             removed = [r for r in self.pending if target(r)]
             active = self.active if target(self.active) else None
+            already_cancelled = active and active.get('discard')
             if active:
                 active['discard'] = True
             try:
                 self.commit(pending=[r for r in self.pending if not target(r)])
             except Problem:
-                if active:
+                if active and not already_cancelled:
                     active.pop('discard', None)
                 raise
             if removed:
