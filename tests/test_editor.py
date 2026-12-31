@@ -115,3 +115,72 @@ class Pixels(unittest.TestCase):
             self.assertEqual(build()['9']['class_type'], 'SetLatentNoiseMask')
             f.nodes['SetLatentNoiseMask']['api_node'] = True
             self.assertRaises(Problem, build)
+
+
+@unittest.skipUnless(ed.workshop.VERSION, 'Pillow')
+class Ledger(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from firefly_state import Store
+        temp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1], prefix='.firefly-edit-')
+        self.addCleanup(temp.cleanup)
+        self.data = Path(temp.name).resolve()
+        self.store = Store(self.data)
+        src = ed.Image.new('RGBA', (124, 130), 'white')
+        self.body = packet(src, revision=self.store.revision, mode='style', count=3)
+
+    def enqueue(self, body=None):
+        meta, p, src, mask = ed.unpack(body or self.body)
+        return self.store.enqueue(**meta, p=p, confirm=True, port=8188, edit_data=(src, mask))
+
+    def test_replay_and_conflict(self):
+        self.assertEqual(self.enqueue(), self.enqueue())
+        self.assertEqual([r['p']['seed'] for r in self.store.pending], [123,124,125])
+        with self.assertRaises(Problem):
+            self.enqueue(packet(ed.Image.new('RGBA',(124,130),'black'), revision=self.store.revision, mode='style', count=3))
+        self.assertEqual(len(self.store.pending), 3)
+        self.assertRaises(Problem, self.store.enqueue, self.store.revision, 'c'*32, self.store.pending[0]['p'], 1, True, 8188)
+
+    def test_cancel_before_claim(self):
+        self.enqueue()
+        head = self.store.head()
+        self.assertEqual(self.store.cancel_edit(self.store.revision, 'a'*32), dict(removed=3,draining=False))
+        self.assertIsNone(self.store.claim(head))
+        self.assertFalse(ed.source_dir(self.data, 'a'*32).exists())
+        self.assertFalse(self.enqueue()['rows'])
+
+    def test_cancel_inflight_and_restart(self):
+        import panel
+        self.enqueue()
+        job = self.store.claim(self.store.head())
+        self.assertEqual(self.store.cancel_edit(self.store.revision, job['batch']), dict(removed=2,draining=True))
+        recovered = panel.Store(self.data)
+        self.assertTrue(recovered.active['discard'])
+        with patch.object(panel, 'store', recovered), patch.object(panel, 'api', side_effect=AssertionError):
+            self.assertEqual(panel.result_from_history(recovered.active, {})['state'], 'failed')
+        self.assertFalse(ed.source_dir(self.data, job['batch']).exists())
+
+    def test_no_traversal_or_overwrite(self):
+        self.assertRaises(Problem, ed.source_dir, self.data, '../a')
+        self.assertRaises(Problem, ed.model_type, self.data, '..\\x.safetensors')
+        folder = self.data / 'Firefly'
+        job = dict(ticket='3'*32)
+        name = ed.publish(folder, job, b'original')
+        self.assertRaises(Problem, ed.publish, folder, job, b'new')
+        self.assertEqual((folder/name).read_bytes(), b'original')
+        self.assertRaises(Problem, ed.publish, folder, dict(ticket='../x'), b'bad')
+
+    def test_full_roundtrip(self):
+        from firefly_state import Store
+        from firefly_images import image
+        self.enqueue()
+        job = self.store.claim(self.store.head())
+        src, mask = ed.read_source(self.data, job)
+        result = ed.png(ed.composite(src, mask, ed.prepare(src, mask, job['p']), job['p']))
+        name = ed.publish(self.data/'Firefly', job, result)
+        self.store.finish(job, file=name)
+        recovered = Store(self.data)
+        self.assertTrue(recovered.paused)
+        self.assertEqual(len(recovered.pending), 2)
+        self.assertEqual(image(recovered.library[0], None, self.data/'Firefly'), result)
+

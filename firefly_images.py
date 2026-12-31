@@ -61,10 +61,10 @@ def check_folder(folder):
     return base
 
 
-def _unpack(data, width, height):
+def _unpack(data, width, height, minimum=MIN_SIDE):
     """Validate the non-interlaced 8-bit RGB/RGBA format emitted by SaveImage."""
     if (not isinstance(data, bytes) or len(data) > _LIMIT or not data.startswith(_SIGNATURE)
-            or any(type(n) is not int or not MIN_SIDE <= n <= MAX_SIDE for n in (width, height))
+            or any(type(n) is not int or not minimum <= n <= MAX_SIDE for n in (width, height))
             or width * height > MAX_PIXELS):
         raise ValueError
     buf = memoryview(data)
@@ -173,8 +173,9 @@ def _thumbnail(width, height, pixels, channels, chunks):
 def image(item, fetch, folder, thumbnail=False):
     """The caller has already checked the ticket and service port. Never accept a browser path."""
     p, name = item.get('p'), item.get('file')
-    if (not isinstance(p, dict) or p.get('preset') not in ('portrait', 'wide', 'chibi')
-            or not isinstance(name, str) or not re.fullmatch(p['preset'] + r'_[0-9]{1,20}_?\.png', name)):
+    from firefly_state import output_file
+    if (not isinstance(p, dict) or p.get('preset') not in ('portrait', 'wide', 'chibi', 'edit')
+            or not output_file(p, name) or (p['preset'] == 'edit' and name != 'edit_'+item['ticket']+'.png')):
         raise Problem('作品文件名与任务不符。')
     width, height = p.get('width'), p.get('height')
     query = urlencode({'filename': name, 'subfolder': 'Firefly', 'type': 'output'})
@@ -192,7 +193,7 @@ def image(item, fetch, folder, thumbnail=False):
         if folder and _inspect(folder, name) != before:
             raise Problem('文件正在更改，请稍后重新打开。')
         try:
-            decoded = _unpack(data, width, height)
+            decoded = _unpack(data, width, height, 64 if p['preset'] == 'edit' else MIN_SIDE)
             return _thumbnail(width, height, *decoded) if thumbnail else data
         except (ValueError, struct.error, zlib.error, OSError) as exc:
             raise Problem(_BAD_PNG) from exc

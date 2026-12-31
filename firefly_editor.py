@@ -187,9 +187,13 @@ def safe(path, file=False, create=False):
     current = Path(path.anchor)
     for part in path.parts[1:]:
         current /= part
-        if create and not file:
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            if not create or file:
+                raise
             current.mkdir(exist_ok=True)
-        info = current.lstat()
+            info = current.lstat()
         require(not getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
                 and (stat.S_ISREG(info.st_mode) and info.st_nlink == 1 if current == path and file
                      else stat.S_ISDIR(info.st_mode)), '编辑路径包含链接或不是普通目录。')
@@ -315,4 +319,96 @@ def graph(api, root, p, filename):
             g['9'] = _node('SetLatentNoiseMask', samples=['4', 0], mask=['8', 1])
             sampler.update(latent_image=['9', 0])
     return g
+
+
+
+def source_dir(data, batch):
+    require(isinstance(batch, str) and re.fullmatch('[a-f0-9]{32}', batch))
+    return data / 'edits' / batch
+
+
+def remove_files(folder, names):
+    # Only regular files with exact internal names. Never follow links or recursively delete.
+    try:
+        safe(folder)
+        for name in names:
+            try:
+                safe(folder / name, file=True).unlink()
+            except FileNotFoundError:
+                pass
+        folder.rmdir()
+    except (Problem, OSError):
+        pass
+
+
+def remove_source(data, batch):
+    remove_files(source_dir(data, batch), ('source.png', 'mask.png'))
+
+
+def save_source(data, batch, src, mask):
+    folder = source_dir(data, batch)
+    safe(folder.parent, create=True)
+    folder.mkdir()
+    try:
+        for name, im in [('source.png', src), ('mask.png', mask)]:
+            with (safe(folder) / name).open('xb') as f:
+                im.save(f, 'PNG', compress_level=2)
+    except Exception:
+        remove_source(data, batch)
+        raise
+
+
+def read_source(data, job):
+    folder = source_dir(data, job['batch'])
+    p = job['p']
+    size = (p['width'], p['height'])
+    def read(name, limit):
+        with safe(folder / name, file=True).open('rb') as f:
+            return f.read(limit+1)
+    src = decode(read('source.png', MAX_SOURCE))
+    mask = decode(read('mask.png', MAX_MASK), size)
+    l, t, r, b = p['edges']
+    require((src.width+l+r, src.height+t+b) == size, '原图与提交尺寸不一致。')
+    return src, mask
+
+
+def input_name(job):
+    require(re.fullmatch('[a-f0-9]{32}', job['ticket']))
+    return 'FireflyEdit_' + job['ticket'] + '/input.png'
+
+
+def stage(root, data, job):
+    pixels = prepare(*read_source(data, job), job['p'])
+    path = safe(root / 'input') / input_name(job)
+    path.parent.mkdir()
+    with (safe(path.parent) / path.name).open('xb') as stream:
+        pixels.save(stream, 'PNG')
+
+
+def unstage(root, job):
+    remove_files((root / 'input' / input_name(job)).parent, ('input.png',))
+
+
+def render(data, job, item, api):
+    name = item.get('filename')
+    require(item.get('type') == 'temp' and item.get('subfolder') == '' and isinstance(name, str)
+            and re.fullmatch(r'ComfyUI_temp_[a-z]{5}_[0-9]{1,20}_?\.png', name),
+            '无法确认编辑预览文件。')
+    raw = api('/view?type=temp&filename='+name, png=True)
+    src, mask = read_source(data, job)
+    return png(composite(src, mask, decode(raw), job['p']))
+
+
+def publish(folder, job, result):
+    require(folder and Path(folder).name == 'Firefly' and re.fullmatch('[a-f0-9]{32}', job['ticket']))
+    name = 'edit_' + job['ticket'] + '.png'
+    path = safe(Path(folder), create=True) / name
+    try:
+        with path.open('xb') as f:
+            f.write(result)
+    except FileExistsError:
+        # A previous run may have finished the exclusive write just before a crash.
+        with safe(path, file=True).open('rb') as f:
+            require(f.read(len(result)+1) == result, '同名文件已存在，未覆盖。')
+    return name
 

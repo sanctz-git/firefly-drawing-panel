@@ -15,6 +15,7 @@ import uuid
 
 from firefly_models import HIGH_PIXELS, Problem, validate
 from firefly_translation import needs_translation
+import firefly_editor as editor
 
 
 class Conflict(Problem):
@@ -30,6 +31,8 @@ def identifier(value):
 
 
 def output_file(p, name):
+    if p.get('preset') == 'edit':
+        return isinstance(name, str) and re.fullmatch(r'edit_[0-9a-f]{32}\.png', name)
     return isinstance(name, str) and re.fullmatch(p['preset'] + r'_[0-9]{1,20}_?\.png', name)
 
 
@@ -82,11 +85,17 @@ def check_record(record, kind, legacy=False):
     expected.update({'batch', 'index', 'count'})
     expected.update({'active': {'start', 'uid', 'client', 'state'}, 'queued': {'time'},
                      'failed': {'time', 'error'}, 'done': {'time', 'file', 'favorite', 'hidden'}}[kind])
+    if kind == 'active' and record['p'].get('preset') == 'edit' and record.get('discard') is True:
+        expected.add('discard')
     require(set(record) == expected)
     require(all(token(record[k]) for k in ('ticket', 'request_id', 'batch')))
     require(type(record['index']) is type(record['count']) is int and 1 <= record['index'] <= record['count'] <= 8)
     require(type(record['port']) is int and 1 <= record['port'] <= 65535)
-    checked(record['p'])
+    if record['p'].get('preset') == 'edit':
+        editor.validate_edit(record['p'])
+        require(record['count'] <= 3 and (kind != 'done' or record['file'] == 'edit_'+record['ticket']+'.png'))
+    else:
+        checked(record['p'])
     if kind == 'active':
         require(timestamp(record['start']) and identifier(record['uid']) and token(record['client']))
         require(record['state'] in ('submitting', 'checking', 'waiting', 'running', 'uncertain'))
@@ -295,12 +304,17 @@ class Store:
             draft = self.draft if keep_draft else p
             return self.activate(row, used=self.used + [request_id], draft=draft if self.enabled else None), True
 
-    def enqueue(self, revision, request_id, p, count, confirm, port):
+    def enqueue(self, revision, request_id, p, count, confirm, port, edit_data=None):
         with self.lock:
             self.current(revision)
             if not token(request_id) or type(count) is not int or not 1 <= count <= 8 or type(confirm) is not bool:
                 raise Problem('每批可加入 1–8 张，请检查数量和确认选项。')
-            checked(p)
+            if edit_data is None:
+                checked(p)
+            else:
+                editor.validate_edit(p)
+                if count > 3:
+                    raise Problem('每次最多选择 3 张候选。')
             digest = hashlib.sha256(json.dumps([p, count], sort_keys=True).encode()).hexdigest()
             if request_id in self.batches:
                 if self.batches[request_id] != digest:
@@ -322,11 +336,47 @@ class Store:
                     while seed in seeds:
                         seed = (seed + 1) % (2**32)
                 seeds.add(seed)
-                values = dict(deepcopy(p), auto=False, seed=seed)
+                values = dict(deepcopy(p), seed=seed)
+                if edit_data is None:
+                    values['auto'] = False
                 items.append(dict(p=values, batch=request_id, index=n+1, count=count, port=port,
                                   time=time.time(), ticket=secrets.token_hex(16), request_id=secrets.token_hex(16)))
-            self.commit(pending=self.pending + items, batches={**self.batches, request_id: digest})
+            if edit_data is not None:
+                editor.save_source(self.path.parent, request_id, *edit_data)
+            try:
+                self.commit(pending=self.pending + items, batches={**self.batches, request_id: digest})
+            except Problem:
+                self.release_edit(items[0])
+                raise
             return self.tasks(revision)
+
+    def release_edit(self, row):
+        if row['p']['preset'] != 'edit':
+            return
+        batch = row['batch']
+        if not ((self.active and self.active['batch'] == batch) or any(r['batch'] == batch for r in self.pending)):
+            editor.remove_source(self.path.parent, batch)
+
+    def cancel_edit(self, revision, batch):
+        with self.lock:
+            self.current(revision)
+            if not token(batch) or batch not in self.batches:
+                raise Problem('无效的编辑批次。')
+            def target(row):
+                return row and row['batch'] == batch and row['p']['preset'] == 'edit'
+            removed = [r for r in self.pending if target(r)]
+            active = self.active if target(self.active) else None
+            if active:
+                active['discard'] = True
+            try:
+                self.commit(pending=[r for r in self.pending if not target(r)])
+            except Problem:
+                if active:
+                    active.pop('discard', None)
+                raise
+            if removed:
+                self.release_edit(removed[0])
+            return dict(removed=len(removed), draining=bool(active))
 
     def head(self):
         with self.lock:
@@ -350,6 +400,8 @@ class Store:
                 row = next((r for r in self.failed if r['ticket'] == ticket), None)
                 if not row or not confirm:
                     raise Problem('只能在确认后重试尚未重试的失败任务。')
+                if row['p']['preset'] == 'edit':
+                    raise Problem('请在 AI 编辑中核对原图与蒙版后重新生成。')
                 if len(self.pending) + bool(self.active) >= 32:
                     raise Problem('队列已满，请稍后重试。')
                 retry = dict(row, request_id=secrets.token_hex(16), ticket=secrets.token_hex(16), time=time.time())
@@ -367,7 +419,10 @@ class Store:
                     if not 0 <= j < len(rows):
                         raise Problem('队列位置已变化，请刷新后再试。')
                     rows[i], rows[j] = rows[j], rows[i]
+                removed = self.pending[i]
                 self.commit(pending=rows, connection='')
+                if action == 'remove':
+                    self.release_edit(removed)
             else:
                 raise Problem('未知的队列操作。')
             return self.tasks(revision)
@@ -393,7 +448,7 @@ class Store:
         with self.lock:
             self.current(revision)
             if (type(page) is not int or page < 1 or not isinstance(query, str) or len(query) > 200
-                    or filter not in ('all', 'favorite', 'hidden') or preset not in ('', 'portrait', 'wide', 'chibi')):
+                    or filter not in ('all', 'favorite', 'hidden') or preset not in ('', 'portrait', 'wide', 'chibi', 'edit')):
                 raise Problem('请检查页码和筛选条件。')
             query = query.strip().casefold()
             matches = []
@@ -473,6 +528,7 @@ class Store:
                     self.finished.pop(next(iter(self.finished)))
                 self.finished[job['ticket']] = result
             self.save_after_send()
+            self.release_edit(job)
             return result
 
     def forget(self, ticket):

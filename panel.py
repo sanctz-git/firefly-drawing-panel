@@ -17,6 +17,7 @@ import webbrowser
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import firefly_images
+import firefly_editor as editor
 import firefly_workshop as workshop
 import firefly_paths
 import firefly_translation
@@ -182,6 +183,8 @@ def send(job, workflow, routes):
 
 
 def result_from_history(job, record):
+    if job.get('discard'):
+        return store.finish(job, error='已取消编辑，已提交的采样结束后丢弃结果。')
     status = record.get('status', {})
     for event, meta in status.get('messages', []):
         if event in ('execution_error', 'execution_interrupted'):
@@ -192,6 +195,18 @@ def result_from_history(job, record):
     if status.get('status_str') == 'error':
         return store.finish(job, error='生成失败，请检查模型兼容性和 ComfyUI 控制台。')
     for item in record.get('outputs', {}).get('7', {}).get('images', []):
+        if job['p']['preset'] == 'edit':
+            try:
+                result = editor.render(store.path.parent, job, item, api)
+                folder = output_directory()
+                with store.lock:
+                    if job.get('discard'):
+                        return store.finish(job, error='已取消编辑。')
+                    return store.finish(job, file=editor.publish(folder, job, result))
+            except Offline:
+                raise
+            except (Problem, OSError) as exc:
+                return store.finish(job, error='编辑合成失败，原图未改动。' + str(exc)[:280])
         name = item.get('filename')
         if (item.get('type') == 'output' and item.get('subfolder') == 'Firefly'
                 and output_file(job['p'], name)):
@@ -223,7 +238,15 @@ def poll(ticket):
                 prompt = record.get('prompt')
                 if prompt and not matches(job, prompt):
                     return uncertain(job, '任务标识不一致，无法确认来源。')
-                return result_from_history(job, record)
+                editing = job['p']['preset'] == 'edit'
+                if editing and not prompt:
+                    return uncertain(job, '无法核实编辑任务来源。')
+                if editing:
+                    root = editor.installation(system_info())
+                result = result_from_history(job, record)
+                if editing:
+                    editor.unstage(root, job)
+                return result
             queue = api('/queue')
             for key in ('queue_running', 'queue_pending'):
                 for pos, entry in enumerate(queue.get(key, []), 1):
@@ -273,21 +296,37 @@ def dispatch_once():
     if head['port'] != COMFY:
         raise Offline('服务端口已变更，队列已等待。请恢复原端口或移除旧任务。')
     routes = []
+    editing = head['p']['preset'] == 'edit'
     try:
-        workflow = graph(checked(head['p']), inspect_api(routes))
+        if editing:
+            root = editor.installation(system_info())
+            workflow = editor.graph(inspect_api(routes), root, head['p'], editor.input_name(head))
+        else:
+            workflow = graph(checked(head['p']), inspect_api(routes))
     except Offline:
         raise  # No POST. Keep the item editable and wait for the original service.
-    except Problem as exc:
+    except (Problem, OSError) as exc:
         job = store.claim(head)
         if job:
             store.finish(job, error='未提交，请检查模型或节点。' + str(exc))
         return
     job = store.claim(head)
     if job:
+        if editing:
+            try:
+                editor.stage(root, store.path.parent, job)
+            except (Problem, OSError, ValueError) as exc:
+                store.finish(job, error='无法准备本机编辑输入，未提交。' + str(exc)[:280])
+                return
+            if job.get('discard'):
+                editor.unstage(root, job)
+                store.finish(job, error='已取消编辑。')
+                return
         try:
             send(job, workflow, routes)
         except Rejected:
-            pass  # send already saved a failed record for explicit retry.
+            if editing:
+                editor.unstage(root, job)
         except Exception:
             # An unexpected local failure cannot prove that /prompt was rejected.
             store.update(job, 'uncertain')
@@ -380,7 +419,26 @@ class Panel(BaseHTTPRequestHandler):
                 self.headers.get('Sec-Fetch-Site','none') in ('same-origin','none') and
                 (not post or self.headers.get_all('X-Firefly')==['1'] and
                  self.headers.get_content_type()==('application/octet-stream' if
-                    self.path.startswith('/workshop/') else 'application/json')))
+                    self.path.startswith('/workshop/') or self.path in ('/edit/source','/edit/enqueue')
+                    else 'application/json')))
+
+    def handle_edit(self, length):
+        limit = editor.MAX_SOURCE if self.path == '/edit/source' else editor.MAX_BODY
+        if not 1 <= length <= limit:
+            raise Problem('图片或蒙版超出编辑限制。')
+        if not editor.BUSY.acquire(False):
+            raise Problem('正在读取另一张编辑图片，请稍后重试。')
+        try:
+            body = self.read_body(length)
+            if len(body) != length:
+                raise Problem('编辑图片接收不完整。')
+            if self.path == '/edit/source':
+                return self.reply(editor.png(editor.decode(body)), 'image/png')
+            meta, p, src, mask = editor.unpack(body)
+            result = store.enqueue(**meta, p=p, confirm=True, port=COMFY, edit_data=(src, mask))
+            return self.reply(result)
+        finally:
+            editor.BUSY.release()
 
     @staticmethod
     def job_reply(result):
@@ -425,11 +483,18 @@ class Panel(BaseHTTPRequestHandler):
             if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
                 raise Problem('请求长度无效。')
             n = int(self.headers['Content-Length'])
+            if self.path in ('/edit/source', '/edit/enqueue'):
+                return self.handle_edit(n)
             if not 2 <= n <= 131072:
                 raise Problem('请求长度无效。')
             data = json.loads(self.read_body(n))
             if not isinstance(data, dict):
                 raise ValueError
+            if self.path == '/edit/models' and not data:
+                root = editor.installation(system_info())
+                return self.reply({'models': editor.models(inspect_api(), root)})
+            if self.path == '/edit/cancel' and set(data) == {'revision', 'batch'}:
+                return self.reply(store.cancel_edit(**data))
             if self.path == '/check' and not data:
                 try:
                     return self.reply(health())
