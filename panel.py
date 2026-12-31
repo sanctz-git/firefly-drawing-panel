@@ -1,6 +1,6 @@
-"""萤火绘图台 · local-only ComfyUI client, Python 3.9+."""
+"""萤火工作台 · local-only ComfyUI client, Python 3.9+."""
 import http.client
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as HTTPServer
 import json
 import os
 from pathlib import Path
@@ -17,13 +17,14 @@ import webbrowser
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import firefly_images
+import firefly_workshop as workshop
 import firefly_paths
 import firefly_translation
 import firefly_startup as startup
 from firefly_models import Problem, SIZES, SIZE_LIMITS, graph, inspect_models
 from firefly_state import Conflict, Store, identifier, output_file, checked
 
-VERSION = '1.2.0'
+VERSION = '1.2.1'
 HOST = '127.0.0.1'
 COMFY = firefly_paths.port()
 WEB = HERE / 'web'
@@ -31,7 +32,8 @@ DATA = HERE / '.firefly-data'
 STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
           '/style.css': ('style.css', 'text/css; charset=utf-8'), '/lake.svg': ('lake.svg', 'image/svg+xml'),
           '/logo.svg': ('logo.svg', 'image/svg+xml')}
-for module in ('gallery', 'queue'):
+STATIC['/workshop.html'] = ('workshop.html', 'text/html; charset=utf-8')
+for module in ('gallery', 'queue', 'workshop'):
     for suffix, mime in (('js', 'text/javascript'), ('css', 'text/css')):
         filename = f'{module}.{suffix}'
         STATIC['/' + filename] = (filename, mime + '; charset=utf-8')
@@ -310,6 +312,21 @@ def output_directory():
     return folder
 
 
+class ThreadingHTTPServer(HTTPServer):
+    def __init__(self, *args, **kwargs):
+        self.work = workshop.Workspace()
+        super().__init__(*args, **kwargs)
+
+    def service_actions(self):
+        super().service_actions()
+        self.work.collect()
+
+    def server_close(self):
+        super().server_close()
+        with self.work.busy:
+            self.work.clear()
+
+
 class Panel(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
@@ -332,7 +349,7 @@ class Panel(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Cross-Origin-Resource-Policy','same-origin')
         self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -342,8 +359,9 @@ class Panel(BaseHTTPRequestHandler):
         return (self.headers.get_all('Host')==[host] and
                 self.headers.get_all('Origin', [] if post else [origin])==[origin] and
                 self.headers.get('Sec-Fetch-Site','none') in ('same-origin','none') and
-                (not post or self.headers.get('X-Firefly')=='1' and
-                 self.headers.get_content_type()=='application/json'))
+                (not post or self.headers.get_all('X-Firefly')==['1'] and
+                 self.headers.get_content_type()==('application/octet-stream' if
+                    self.path.startswith('/workshop/') else 'application/json')))
 
     @staticmethod
     def job_reply(result):
@@ -353,7 +371,26 @@ class Panel(BaseHTTPRequestHandler):
 
     def handle_api(self, post):
         if not self.allowed(post):
+            # Drain small rejected requests before closing. Otherwise Windows
+            # can reset the connection before the client receives the 403.
+            lengths = self.headers.get_all('Content-Length', [])
+            if (post and len(lengths) == 1 and re.fullmatch('[0-9]{1,5}', lengths[0])
+                    and 'Transfer-Encoding' not in self.headers):
+                self.connection.settimeout(.25)
+                try:
+                    self.rfile.read(int(lengths[0]))
+                except OSError:
+                    pass
             return self.reply({'error': '仅允许本机面板访问。'}, code=403)
+        if self.path.startswith('/workshop/'):
+            if 'Transfer-Encoding' in self.headers:
+                raise Problem('图像传输方式无效。')
+            if post and self.path[10:] in ('preview', 'crop', 'grid', 'begin', 'add', 'finish'):
+                return self.reply(self.server.work.process(self, store))
+            match = re.fullmatch('/workshop/download/([a-f0-9]{48})', self.path)
+            if not post and match:
+                return self.server.work.download(self, match[1])
+            return self.reply({'error': '未知的图像处理操作。'}, code=404)
         if not post:
             if self.path == '/instance' and hasattr(self.server, 'instance'):
                 return self.reply(self.server.instance)
@@ -366,7 +403,13 @@ class Panel(BaseHTTPRequestHandler):
                 item = store.lookup(match[2])
                 if 'file' not in item or item['port'] != COMFY:
                     raise Problem('原图尚未就绪或服务端口已更改。')
-                data = firefly_images.image(item, api, output_directory(), thumbnail=match[1] == 'thumb')
+                try:
+                    folder = output_directory()
+                    fetch = api
+                except Offline:
+                    folder = locations()['output']
+                    fetch = None
+                data = firefly_images.image(item, fetch, folder, thumbnail=match[1] == 'thumb')
                 store.current(revision)
                 return self.reply(data, 'image/png')
         else:
@@ -384,14 +427,24 @@ class Panel(BaseHTTPRequestHandler):
                 except Problem as exc:
                     return self.reply(dict(locations(), error=str(exc)), code=400)
             if self.path == '/state' and not data:
-                return self.reply(dict(store.snapshot(), sizes=SIZES, sizeLimits=SIZE_LIMITS,
+                return self.reply(dict(store.snapshot(), pillow=workshop.VERSION, sizes=SIZES, sizeLimits=SIZE_LIMITS,
                                        translation=firefly_translation.status()))
             if self.path == '/translate' and set(data) == {'positive', 'negative'}:
                 return self.reply(firefly_translation.translate(**data, cancelled=self.disconnected))
             if self.path == '/draft' and set(data) == {'p', 'revision'}:
                 return self.reply(store.edit(**data))
             if self.path == '/privacy' and set(data) == {'enabled', 'clear', 'revision'}:
-                return self.reply(store.privacy(**data))
+                work = self.server.work
+                if not work.busy.acquire(False):
+                    raise Problem('图像处理或下载尚未完成，请稍后再更改隐私设置。')
+                try:
+                    before = store.revision
+                    result = store.privacy(**data)
+                    if before != store.revision:
+                        work.clear()
+                finally:
+                    work.busy.release()
+                return self.reply(result)
             if self.path == '/tasks' and set(data) == {'revision'}:
                 return self.reply(store.tasks(**data))
             if self.path == '/enqueue' and set(data) == {'revision', 'request_id', 'p', 'count', 'confirm'}:
@@ -426,7 +479,7 @@ class Panel(BaseHTTPRequestHandler):
             self.handle_api(post)
         except Conflict as err:
             self.reply({'error': str(err)}, code=409)
-        except Problem as err:
+        except (Problem, workshop.Invalid) as err:
             self.reply({'error':str(err)},code=400)
         except (ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError, OverflowError):
             self.reply({'error':'参数或 ComfyUI 返回格式不正确，请检查设置与版本。'},code=400)
@@ -461,8 +514,8 @@ def acquire(handle):
 
 
 def open_panel(port):
-    url = f'http://{HOST}:{port}/'
-    print(f'Firefly Drawing Panel {VERSION}  |  {url}', flush=True)
+    url = f'http://{HOST}:{port}/' + ('#images' if '--images' in sys.argv else '')
+    print(f'Firefly Workbench {VERSION}  |  {url}', flush=True)
     if os.environ.get('FIREFLY_NO_BROWSER') == '1':
         return
     try:
@@ -508,7 +561,7 @@ def main(one_click=False):
             if one_click:
                 startup.ensure(root, COMFY, DATA)
             if existing:
-                print('复用本目录已运行的绘图台。', flush=True)
+                print('复用本目录已运行的工作台。', flush=True)
                 open_panel(existing)
                 return
             server = ThreadingHTTPServer((HOST, 0), Panel)
@@ -528,7 +581,8 @@ def main(one_click=False):
             worker = threading.Thread(target=dispatch, args=(stop,), daemon=True)
             worker.start()
             open_panel(server.server_port)
-            print('保留此窗口。Ctrl+C 退出面板，ComfyUI 独立运行。', flush=True)
+            print('保留此窗口。Ctrl+C 退出工作台。' +
+                  ('图像处理使用本机 CPU。' if '--images' in sys.argv else 'ComfyUI 独立运行。'), flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
@@ -540,7 +594,7 @@ def main(one_click=False):
 
 if __name__ == '__main__':
     try:
-        main('--start-comfy' in sys.argv)
+        main('--start-comfy' in sys.argv and '--images' not in sys.argv)
     except (OSError, ValueError, startup.StartupError) as exc:
         message = f'启动失败，请检查本机配置及目录权限。{exc}'
         print(message, flush=True)

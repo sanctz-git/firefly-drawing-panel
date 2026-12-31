@@ -1,4 +1,4 @@
-"""Local paths and read-only configuration for Firefly Drawing Panel."""
+"""Local paths and read-only configuration for Firefly Workbench."""
 import json
 import os
 from pathlib import Path

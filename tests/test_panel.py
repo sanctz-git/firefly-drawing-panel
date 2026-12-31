@@ -135,7 +135,7 @@ class Tests(unittest.TestCase):
     def setUpClass(cls):
         cls.backend=mock()
         panel.COMFY=cls.backend.server_port
-        cls.front=ThreadingHTTPServer((HOST,0),panel.Panel)
+        cls.front=panel.ThreadingHTTPServer((HOST,0),panel.Panel)
         for s in [cls.backend,cls.front]: serve(s)
     @classmethod
     def tearDownClass(cls):

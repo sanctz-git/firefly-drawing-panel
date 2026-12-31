@@ -1,10 +1,12 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Firefly Drawing Panel 1.2.0
+title Firefly Workbench 1.2.1
 cd /d "%~dp0" || exit /b 1
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PYLAUNCHER_ALLOW_INSTALL="
 set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
+set "ENTRY=--start-comfy"
+if /i "%~1"=="--images" set "ENTRY=--images"
 set "EMBED="
 if defined FIREFLY_PYTHON goto custom
 
@@ -50,7 +52,7 @@ if not "!EMBED:~1,2!"==":\" goto missing
 if not exist "!EMBED!" goto missing
 "!EMBED!" -I -B -S -c "import sys; sys.exit(sys.version_info < (3,9))" >nul 2>&1
 if errorlevel 1 goto missing
-"!EMBED!" -I -B -S -X utf8 "panel.py" --start-comfy
+"!EMBED!" -I -B -S -X utf8 "panel.py" %ENTRY%
 goto done
 
 :probe
@@ -58,13 +60,13 @@ goto done
 exit /b %errorlevel%
 
 :portable
-"%EMBED%" -I -B -S -X utf8 "panel.py" --start-comfy
+"%EMBED%" -I -B -S -X utf8 "panel.py" %ENTRY%
 goto done
 :launcher
-py -3 -I -B -S -X utf8 "panel.py" --start-comfy
+py -3 -I -B -S -X utf8 "panel.py" %ENTRY%
 goto done
 :normal
-python -I -B -S -X utf8 "panel.py" --start-comfy
+python -I -B -S -X utf8 "panel.py" %ENTRY%
 :done
 if not errorlevel 1 exit /b 0
 if not defined FIREFLY_NO_BROWSER pause
