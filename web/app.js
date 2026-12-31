@@ -383,7 +383,52 @@ function flush(){
   return saveChain;
 }
 
+// Keep both documents alive in this tab. Discard editor data on a privacy reset.
+const studio=$('studio');
+function openStudio(ticket=''){
+  if(stale || savingPrivacy) return;
+  flush();
+  if(location.hash!=='#edit') history.pushState(null,'','#edit');
+  if(!studio.open) studio.showModal();
+  let frame=studio.firstElementChild;
+  if(!frame){
+    frame=document.createElement('iframe');
+    frame.title='AI 图像编辑';
+    frame.src='/editor.html';
+    studio.append(frame);
+  }
+  if(ticket){
+    if(frame.contentWindow.importWork) frame.contentWindow.importWork(ticket);
+    else frame.dataset.ticket=ticket;
+  }
+  frame.focus();
+}
+function leaveStudio(hash=''){
+  if(!studio.open) return;
+  studio.close();
+  history.pushState(null,'',location.pathname+hash);
+  if(hash==='#images') window.images.open();
+  else{
+    window.images.draw();
+    if(hash==='#taskQueue'){
+      $('queueBody').hidden=false;
+      $('taskToggle').setAttribute('aria-expanded','true');
+      $('taskQueue').scrollIntoView({block:'center'});
+    }
+  }
+  window.tasks.refresh();
+}
+studio.oncancel=e=>{e.preventDefault();leaveStudio();};
+$('editTab').onclick=e=>{e.preventDefault();openStudio();};
+window.addEventListener('hashchange',()=>{
+  if(location.hash==='#edit') openStudio();
+  else if(studio.open) studio.close();
+});
+
 function clearWorkspace(){
+  studio.close();
+  studio.replaceChildren();
+  if(location.hash==='#edit') history.replaceState(null,'',location.pathname);
   window.assistant?.clear();
   ++recentSeq;
   queued=false;
@@ -841,6 +886,11 @@ addTags('styles',{'水彩':'watercolor','赛璐璐':'cel shading','柔光':'soft
 addTags('composition',{'特写':'close-up','半身':'upper body','全身':'full body','居中':'centered'});
 document.addEventListener('DOMContentLoaded',()=>{
   recover();
+  if(location.hash==='#edit' || /^#edit-[a-f0-9]{32}$/.test(location.hash)){
+    const ticket=location.hash.slice(6);
+    history.replaceState(null,'','#edit');
+    openStudio(ticket);
+  }
   if(location.hash!=='#images') check();
   setInterval(()=>window.tasks.refresh(),2000);
 });

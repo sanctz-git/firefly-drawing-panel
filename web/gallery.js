@@ -160,7 +160,12 @@
 
   function facts(item){
     const p=item.p;
-    $('artEdit').href='/editor.html#'+item.ticket;
+    $('artEdit').onclick=e=>{
+      e.preventDefault();
+      if(!live(session) || session.item!==item) return;
+      dialog.close();
+      openStudio(item.ticket);
+    };
     $('artReuse').hidden=p.preset==='edit';
     const fields=[
       ['生成时间',date(item).toLocaleString('zh-CN',{hour12:false})],

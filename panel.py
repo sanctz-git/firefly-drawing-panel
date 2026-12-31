@@ -409,7 +409,10 @@ class Panel(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Cross-Origin-Resource-Policy','same-origin')
         self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        # Only the editor can be embedded, and only by this exact local origin.
+        ancestors = "'self'" if self.path == '/editor.html' else "'none'"
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob: data:; "
+                         f"object-src 'none'; base-uri 'none'; frame-ancestors {ancestors}; form-action 'none'")
         self.end_headers()
         self.wfile.write(data)
 

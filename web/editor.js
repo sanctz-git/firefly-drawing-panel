@@ -1,5 +1,13 @@
 'use strict';
 (() => {
+  if(window===top){
+    const ticket=location.hash.slice(1);
+    location.replace('/#edit'+(/^[a-f0-9]{32}$/.test(ticket)?'-'+ticket:''));
+    return;
+  }
+  for(const link of document.querySelectorAll('a[href]')){
+    link.onclick=e=>{e.preventDefault();parent.leaveStudio(link.hash);};
+  }
   const $=id=>document.getElementById(id);
   const all=selector=>[...document.querySelectorAll(selector)];
   const integer=id=>$(id).valueAsNumber;
@@ -31,7 +39,7 @@
   }
   function invalidate(){
     revision=null;
-    location.replace('/editor.html');
+    parent.conflict({status:409});
   }
   function controls(){
     const model=selected(), blocked=busy||!!batch;
@@ -290,8 +298,16 @@
       translates=state.translation.ready;
       $('translate').title=state.translation.message;
       await detect();
-      const ticket=location.hash.slice(1);
-      if(ticket) await importTicket(ticket);
+      window.importWork=async ticket=>{
+        if(busy||batch) return notice('编辑任务尚未结束，请稍后再从画廊导入。',true);
+        if(base && !confirm('用画廊作品替换当前底图？这会清空当前蒙版和撤销记录。')) return;
+        await importTicket(ticket);
+      };
+      const ticket=window.frameElement?.dataset.ticket;
+      if(ticket){
+        delete window.frameElement.dataset.ticket;
+        await window.importWork(ticket);
+      }
     }catch(err){notice(err.message,true);}
   }
   window.addEventListener('focus',async()=>{

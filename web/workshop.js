@@ -53,7 +53,7 @@
   $('imageTab').onclick=()=>open();
   window.addEventListener('hashchange',()=>current()?open():draw());
   window.images={
-    open,
+    open,draw,
     ready(version){
       pillow=version;
       $('cpu').textContent=pillow?'本机处理 · CPU':'检查 Pillow';
