@@ -41,6 +41,12 @@
     $('reset').disabled=!original||blocked;
     $('save').disabled=!base;
     $('accept').disabled=!result||blocked;
+    $('base').disabled=!base;
+    $('lockReason').hidden=!result && !(base && blocked);
+    $('lockReason').textContent=result?
+      '正在对比候选图，蒙版工具已锁定。'+(blocked?'请等本批结束后继续编辑。':
+        '点「当前底图」保留原选区，或「接受并继续编辑」换用候选图。'):
+      batch?'本批尚未结束，蒙版工具暂时锁定。':'正在处理，请稍候。';
     $('run').disabled=!base||blocked||!!result||!model?.kind||(mode==='style'&&model.kind==='inpaint');
     $('run').textContent=batch?'生成中…':'生成 '+$('count').value+' 张';
     $('cancel').hidden=!batch;
@@ -127,7 +133,7 @@
     $('base').setAttribute('aria-pressed',!item);
     [...$('candidates').children].forEach(b=>b.setAttribute('aria-pressed',b.entry===item));
     controls();
-    if(item) $('hint').textContent='拖动滑杆对比 · 「当前底图」返回原选区 · 接受后在新底图上继续';
+    if(item) $('hint').textContent='拖动滑杆对比底图和候选图，平移和缩放仍可使用。';
     else modeUI();
   }
   function load(item){
@@ -152,8 +158,22 @@
   document.ondragleave=()=>$('stage').classList.remove('over');
   document.ondrop=e=>{e.preventDefault();$('stage').classList.remove('over');openFile(e.dataTransfer.files[0]);};
   $('reset').onclick=()=>{load(original);notice('已恢复导入时的原始图。');};
-  $('base').onclick=()=>preview(null);
-  $('accept').onclick=()=>{load(result);notice('已接受候选，可继续编辑或回到原始图。');};
+  $('base').onclick=()=>{
+    preview(null);
+    if(!batch) notice(local()?'已返回当前底图，原选区和撤销记录已保留。':'已返回当前底图。');
+  };
+  $('accept').onclick=()=>{
+    if(!result||busy||batch) return;
+    if(result.image.width===base.image.width && result.image.height===base.image.height){
+      base=result;
+      $('candidates').replaceChildren();
+      desk.replaceSource(base.image);preview(null);
+      notice('已更换底图，沿用原选区。需要新选区时点「清空」。');
+    }else{
+      load(result);
+      notice('已接受新尺寸底图，切换到局部重绘或生成填充可绘制蒙版。');
+    }
+  };
   $('save').onclick=()=>{
     const link=document.createElement('a');
     link.href=URL.createObjectURL((result||base).blob);link.download='Firefly-edit-'+Date.now()+'.png';

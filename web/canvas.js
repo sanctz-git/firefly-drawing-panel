@@ -126,6 +126,7 @@ function createDesk($, changed) {
     $('undo').disabled=!canPaint()||!history.length||history.at(-1).kind==='bitmap';
     $('redo').disabled=!canPaint()||!future.length;
     $('clear').disabled=$('invert').disabled=$('brush').disabled=!canPaint();
+    $('visibility').disabled=!!result;
     $('visibility').setAttribute('aria-pressed',show);
     refresh();
   }
@@ -205,15 +206,21 @@ function createDesk($, changed) {
         e.preventDefault();$(key==='y'||e.shiftKey?'redo':'undo').click();
       }
     }else if(key===' ' && !e.repeat){e.preventDefault();space=true;controls();}
-    else if('bemlh'.includes(key) && key.length===1) select(({b:'brush',e:'erase',m:'rect',l:'lasso',h:'pan'})[key]);
+    else if(canPaint() && 'bemlh'.includes(key) && key.length===1) select(({b:'brush',e:'erase',m:'rect',l:'lasso',h:'pan'})[key]);
   });
   window.addEventListener('keyup',e=>{if(e.key===' '){space=false;controls();}});
   window.addEventListener('blur',()=>{space=false;controls();});
   new ResizeObserver(()=>{
-    w=canvas.clientWidth;h=canvas.clientHeight;
+    const nextW=canvas.clientWidth,nextH=canvas.clientHeight;
+    if(!nextW||!nextH) return;
+    const refit=!w||nextW!==w;
+    view.y+=(nextH-h)/2;
+    w=nextW;h=nextH;
     const scale=Math.min(devicePixelRatio,2,4096/Math.max(w,h));
     canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
-    fit();
+    // Showing the comparison controls changes stage height. Keep the same focal point.
+    if(refit) fit();
+    else refresh();
   }).observe(canvas);
   controls();
   return {
@@ -222,8 +229,14 @@ function createDesk($, changed) {
       mask.width=image.width;mask.height=image.height;
       $('empty').hidden=true;select('brush');fit();
     },
+    replaceSource(image){
+      // Same pixel grid. Keep the mask, history, tool and camera intact.
+      source=image;refresh();
+    },
     layout(isLocal,padding){
-      local=isLocal;edges=padding;controls();fit();
+      const resized=edges.some((v,i)=>v!==padding[i]);
+      local=isLocal;edges=padding;controls();
+      if(resized) fit();
     },
     preview(image){result=image;$('compare').value=0;$('compareLine').hidden=!image;controls();},
     lock(value){locked=value;controls();},

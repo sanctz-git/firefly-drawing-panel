@@ -19,7 +19,7 @@
 <button id="invert">反选</button><button id="clear">清空</button><button id="visibility" aria-pressed="true">蒙版</button>
 </div>
 <div class="surface">
-<div id="tools" aria-label="选区工具">
+<div id="tools" aria-label="选区工具" aria-describedby="lockReason">
 <button data-tool="brush" title="画笔 B"><svg viewBox="0 0 24 24"><path d="M8 14 18 3q3-2 3 2L11 16M11 16Q11 22 3 21Q5 20 5 16Q6 13 11 16Z"/></svg>画笔</button>
 <button data-tool="erase" title="橡皮擦 E"><svg viewBox="0 0 24 24"><path d="m3 15 11-12 7 7-10 11H9ZM8 10l7 7M10 21h11"/></svg>橡皮</button>
 <button data-tool="rect" title="矩形 M"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" stroke-dasharray="3 3"/></svg>矩形</button>
@@ -35,6 +35,7 @@
 </div></div>
 <div class="line status"><span id="size">未打开图片</span><div class="line tail"><button id="minus" aria-label="缩小">−</button><button id="zoom">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit">适合窗口</button></div></div>
 <div class="film">
+<p id="lockReason" role="status" hidden></p>
 <div class="line" id="versions"><button id="base">当前底图</button><div class="line" id="candidates"></div><button id="accept" class="tail" disabled>接受并继续编辑</button></div>
 <label id="compareLine" hidden>底图 <input type="range" id="compare" min="0" max="100" value="0"> 生成图</label>
 <p id="hint">滚轮缩放 · 空格拖动平移 · 粉色表示选区</p></div>

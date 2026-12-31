@@ -41,6 +41,10 @@ h1,h2,p{margin:0}h1{font-size:21px;font-weight:600}h2{font-size:17px}
 .status button{background:transparent;padding:3px 8px}
 .film{padding-block:12px}
 #versions,#candidates{flex-wrap:wrap}
+#lockReason{margin-bottom:8px;padding:7px 10px;border-left:3px solid #ffc77e;background:#382f27;color:#ffdcac;font-size:13px}
+#lockReason:not([hidden]) + #versions #base{border-color:var(--mint);color:var(--mint);font-weight:600}
+#accept:enabled{background:var(--mint);color:#092523;font-weight:700;border-color:transparent}
+#accept:enabled:hover{background:#a1fae3}
 #compareLine{margin:8px 0;white-space:nowrap}#compare{flex:1}
 #hint{margin-top:7px}
 p,summary{color:var(--sub);font-size:12px;overflow-wrap:anywhere}
