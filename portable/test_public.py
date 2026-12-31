@@ -14,6 +14,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import public_build as build
 import public_setup as setup
+import reuse_plan
 from components import CACHE, HERE
 from public_models import model_files, volumes
 
@@ -38,6 +39,20 @@ class PublicTests(unittest.TestCase):
         self.assertEqual(len(model_files()), 4)
         self.assertEqual(len(volumes()), 13)
         self.assertTrue(all(0 < p['bytes'] < 2**31 for p in volumes()))
+
+    def test_reuse_plan_has_only_locked_old_volumes(self):
+        plan = reuse_plan.plan()
+        self.assertEqual(plan['newModelAttachments'], [])
+        self.assertEqual(plan['modelBytes'], 21_258_662_380)
+        self.assertEqual(plan['models'], model_files())
+        self.assertEqual([dict(p, url=reuse_plan.SOURCE+p['name']) for p in volumes()], plan['parts'])
+
+    def test_changed_volume_blocks_reuse(self):
+        from unittest.mock import patch
+        changed = volumes()
+        changed[0]['sha256'] = '0'*64
+        with patch.object(reuse_plan, 'volumes', return_value=changed):
+            self.assertRaises(ValueError, reuse_plan.plan)
 
     def test_no_cached_payload(self):
         for name in build.payload_names() | build.public_names():

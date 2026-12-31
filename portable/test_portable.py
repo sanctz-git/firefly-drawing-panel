@@ -77,7 +77,12 @@ class Portable(unittest.TestCase):
     def fixture(self):
         f = self.root/'example.part01'
         f.write_bytes(bytes(range(128)))
-        finish.tools(self.root, [pack.record(f)], 128)
+        # Test the 128-byte installer fixture without a private build cache.
+        # No production input checks are changed or license files distributed.
+        from unittest.mock import patch
+        with patch.object(finish, 'checked', return_value=components.HERE/'第三方说明.md') as notice:
+            finish.tools(self.root, [pack.record(f)], 128)
+            notice.assert_called_once_with('OpenRAIL.md')
         self.assertNotIn(b'\r', (self.root/'SHA256SUMS.txt').read_bytes())
         return f
 
