@@ -6,7 +6,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 FILES = (
     'VERSION', 'LICENSE', 'README.md', 'CHANGELOG.md', '快速指南.txt', 'docs/preview.png', 'docs/快进发布清单.md',
-    'Start_Firefly.cmd', 'panel.py', 'firefly_models.py', 'firefly_paths.py', 'firefly_startup.py', 'firefly_state.py',
+    'Start_Firefly.cmd', 'Start_Image.cmd', 'firefly_workshop.py', 'tests/test_workshop.py',
+    'web/workshop.html', 'web/workshop.js', 'web/workshop.css', 'panel.py', 'firefly_models.py', 'firefly_paths.py', 'firefly_startup.py', 'firefly_state.py',
     'Install_Translation.cmd', 'install_translation.py', 'translation_worker.py',
     'firefly_translation.py', 'tests/test_translation.py', 'tests/test_startup.py',
     'firefly_images.py', 'tests/test_images.py', 'tests/test_queue.py',
@@ -32,10 +33,10 @@ def build(root=ROOT):
             if name.endswith(('.cmd', '.txt')):
                 data = data.replace(b'\n', b'\r\n')
         files[name] = data
-    destination = root / f'FireflyDrawingPanel-{version}.zip'
+    destination = root / f'FireflyWorkbench-{version}.zip'
     with zipfile.ZipFile(destination, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
-            archive.writestr('FireflyDrawingPanel/' + name, data)
+            archive.writestr('FireflyWorkbench/' + name, data)
     return destination
 
 
