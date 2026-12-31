@@ -1,0 +1,43 @@
+"""Optional headless Chrome test with Playwright and the isolated mock backend."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT/'tests')]
+import panel
+import test_panel
+
+
+def main():
+    with tempfile.TemporaryDirectory(dir=ROOT, prefix='.firefly-browser-') as temp:
+        mock = test_panel.mock()
+        panel.COMFY = mock.server_port
+        panel.store = panel.Store(Path(temp))
+        server = panel.ThreadingHTTPServer((panel.HOST, 0), panel.Panel)
+        for service in (server, mock):
+            test_panel.serve(service)
+        try:
+            with patch.object(panel.firefly_translation, 'environment', return_value=None):
+                subprocess.run(['node', str(ROOT/'tests/browser.cjs'), str(server.server_port)],
+                               env=dict(os.environ, TMP=temp, TEMP=temp), timeout=100, check=True)
+            assert len(mock.posts) == 2
+            a, b = [entry['prompt'] for entry in mock.posts]
+            assert a['4'] == b['4'] and a['4']['inputs'] == dict(width=576, height=832, batch_size=1)
+            assert a['5'] == b['5'] and a['5']['inputs']['steps'] == 16
+            assert a['5']['inputs']['seed'] == 20261231
+            assert a['2']['inputs']['text'] == 'solo, 18 Girls of age'
+            assert b['2']['inputs']['text'].startswith('1girl, solo, adult woman aged 18')
+            assert 'extra limbs' in b['3']['inputs']['text']
+            assert not panel.store.pending
+        finally:
+            for service in (server, mock):
+                service.shutdown()
+                service.server_close()
+
+
+if __name__ == '__main__':
+    main()

@@ -34,3 +34,6 @@ jobs:
           node --check web/queue.js
           node --check web/workshop.js
           node --check web/gallery.js
+          node --check web/assistant.js
+          node --check web/optimizer.js
+          node --test tests/optimizer.cjs

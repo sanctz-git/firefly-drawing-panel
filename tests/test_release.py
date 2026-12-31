@@ -72,7 +72,7 @@ class Release(unittest.TestCase):
         elements = Elements()
         elements.feed((ROOT / 'web/index.html').read_text(encoding='utf-8'))
         self.assertEqual(len(set(elements.ids)), len(elements.ids))
-        script = '\n'.join((ROOT / ('web/'+module+'.js')).read_text(encoding='utf-8') for module in ('app','queue','gallery','workshop'))
+        script = '\n'.join((ROOT / ('web/'+module+'.js')).read_text(encoding='utf-8') for module in ('app','queue','gallery','workshop','assistant','optimizer'))
         self.assertFalse(set(re.findall(r"\$\('([^']+)'\)", script)) - set(elements.ids))
         self.assertNotIn('localStorage', script)
         workshop = Elements()
