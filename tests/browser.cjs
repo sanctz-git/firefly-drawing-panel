@@ -120,6 +120,10 @@ const base='http://127.0.0.1:'+process.argv[2];
     }
     await click('pauseTasks');
     await page.waitForSelector('#pauseTasks[data-paused=false]');
+    const previewRequests=[];
+    page.on('request',req=>{
+      if(req.url()===base+'/workshop/preview') previewRequests.push(req);
+    });
     await click('imageTab');
     await el('processing').waitFor({state:'visible'});
     await page.locator('[data-mode=crop]').click();
@@ -129,6 +133,7 @@ const base='http://127.0.0.1:'+process.argv[2];
     assert.ok(await page.locator('a#download').evaluate(e=>getComputedStyle(e).backgroundImage.includes('gradient')));
     await page.locator('a#download').focus();
     assert.ok(await page.locator('a#download').evaluate(e=>e.matches(':focus')));
+    assert.equal(previewRequests.length,0); // The built-in sample must not take the processing lock.
     const workshop=el('processing');
     const importWork=async mode=>{
       await workshop.locator('[data-mode='+mode+']').click();

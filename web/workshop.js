@@ -134,7 +134,7 @@ async function sourceFile(item){
  if(!live()||blob.type!=="image/png")throw Error("作品已失效。");
  return new File([blob],item.file,{type:"image/png"});
 }
-async function load(list,sample=false){
+async function load(list){
  if(busy||!list.length)return;
  resetResult();
  const batch=mode==="batch";
@@ -163,7 +163,7 @@ async function load(list,sample=false){
    const file=await sourceFile(list[0]), meta=await inspect(file);
    const img=new Image();img.src=meta.url;await img.decode();
    if(!live())return;
-   single={file,meta,sample,img};$("#image").src=meta.url;
+   single={file,meta,img};$("#image").src=meta.url;
   }
   resetResult();render();
  }catch(e){if(e.status===409)return conflict(e);show("#progress",false);error(message(e))}
@@ -481,7 +481,13 @@ return {
       cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
       const data=await new Promise(resolve=>cv.toBlob(resolve,"image/png"));
       if(!live()||single||busy||mode==="batch"||!data)return;
-      await load([new File([data],"月下流萤.png",{type:"image/png"})],true);
+      // The bundled canvas is already decoded. Do not lock the tool buttons for
+      // a round trip through /preview while the user is choosing a mode.
+      const file=new File([data],"月下流萤.png",{type:"image/png"});
+      const meta={w:cv.width,h:cv.height,fmt:"PNG",alpha:true};
+      single={file,meta,img:cv,sample:true};
+      $("#image").src=cv.toDataURL();
+      render();
     }catch{if(live())error("示例未载入，请直接导入图片。");}
   }
 };
