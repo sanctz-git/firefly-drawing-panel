@@ -37,7 +37,7 @@ async function request(path,body,timeout=10000,keepalive=false,controller=new Ab
     return result;
   }catch(err){
     if(err.status) throw err;
-    throw Error(controller.signal.aborted?'本机请求超时。':'无法读取绘图台响应，请检查面板启动窗口。');
+    throw Error(controller.signal.aborted?'本机请求超时。':'无法读取工作台响应，请检查面板启动窗口。');
   }finally{clearTimeout(timer);}
 }
 
@@ -390,6 +390,7 @@ function clearWorkspace(){
   artVersion=null;
   window.tasks?.clear();
   window.gallery?.clear();
+  window.images?.clear();
   $('zoom').close();
   $('downloadNote').close();
   $('message').close();
@@ -664,7 +665,7 @@ async function recover(reason=''){
   let data;
   try{data=await query('state',{},10000);}
   catch(err){
-    return pause(err.message+' 尚未确认任务状态，请检查绘图台窗口。',()=>recover(reason));
+    return pause(err.message+' 尚未确认任务状态，请检查工作台窗口。',()=>recover(reason));
   }
   if(revision!==null && revision!==data.revision){
     conflict({status:409});
@@ -676,6 +677,7 @@ async function recover(reason=''){
   enabled=data.enabled;
   warning(data);
   if(first){
+    window.images.ready(data.pillow);
     sizes=data.sizes;
     sizeLimits=data.sizeLimits;
     const {min,max,step,pixels}=sizeLimits;
@@ -736,7 +738,7 @@ async function generate(){
 for(const el of document.querySelectorAll('.close,.closeAction')) el.onclick=()=>el.closest('dialog').close();
 $('connect').onclick=()=>{$('diag').showModal();check(true);};
 $('retry').onclick=()=>check(true);
-$('guide').onclick=()=>$('manual').showModal();
+$('guide').onclick=()=>$('processing').hidden?$('manual').showModal():window.images.help();
 $('open').onclick=async()=>{try{await request('folder',{});}catch(err){message(err.message+' '+(health?.output||''));}};
 // ComfyUI has already saved the PNG. Never start a second download automatically.
 $('save').onclick=async()=>{
@@ -839,6 +841,6 @@ addTags('styles',{'水彩':'watercolor','赛璐璐':'cel shading','柔光':'soft
 addTags('composition',{'特写':'close-up','半身':'upper body','全身':'full body','居中':'centered'});
 document.addEventListener('DOMContentLoaded',()=>{
   recover();
-  check();
+  if(location.hash!=='#images') check();
   setInterval(()=>window.tasks.refresh(),2000);
 });

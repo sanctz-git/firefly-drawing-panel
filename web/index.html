@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>萤火绘图台 1.2.0 · ComfyUI</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/queue.css"><link rel="stylesheet" href="/gallery.css">
+<title>萤火工作台 1.2.1 · Firefly Workbench</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/queue.css"><link rel="stylesheet" href="/gallery.css">
 <script src="/app.js" defer></script><script src="/gallery.js" defer></script><script src="/queue.js" defer></script>
+<script src="/workshop.js" defer></script>
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 13Q10 13 10 22Q11 13 18 13Q11 12 10 3ZM19 2V8M16 5H22"/></symbol>
@@ -14,10 +15,14 @@
 <symbol id="image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M3 18L9 12 12 15 16 10 22 16"/><circle cx="8" cy="8" r="1.4"/></symbol>
 </svg>
 <header><div class="wrap bar">
-<div class="brand"><img src="/logo.svg" alt=""><h1>萤火绘图台</h1><span>ComfyUI 本地工作台 · 1.2.0</span></div>
-<div class="links"><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
+<div class="brand"><img src="/logo.svg" alt=""><h1>萤火工作台</h1><span>1.2.1</span></div>
+<nav id="toolTabs" aria-label="工具切换">
+<button id="drawTab" aria-controls="drawing" aria-pressed="true"><svg><use href="#spark"/></svg>绘图</button>
+<button id="imageTab" aria-controls="processing" aria-pressed="false"><svg><use href="#image"/></svg>图像处理</button></nav>
+<div class="links"><span id="cpu" hidden>本机处理</span><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
 <button id="guide" aria-label="使用指南"><svg><use href="#help"/></svg>指南</button></div></div></header>
-<main class="wrap">
+<div id="processing" hidden></div>
+<main id="drawing" class="wrap">
 <fieldset class="card controls" id="controls" aria-label="绘图设置" disabled>
 <div class="row"><h2><b>01</b>选择预设</h2><button id="defaults" class="text"><svg><use href="#reset"/></svg>恢复默认</button></div>
 <div class="presets">
@@ -122,7 +127,7 @@
       <span id="queueProgressText"></span>
       <progress id="queueProgressBar" aria-labelledby="queueProgressText"></progress>
     </div>
-    <ol id="taskList" aria-label="本绘图台的任务"></ol>
+    <ol id="taskList" aria-label="本工作台的任务"></ol>
   </div>
   <p id="queueError" role="alert"></p>
   <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
@@ -196,6 +201,10 @@
           <button id="artFolder"><svg aria-hidden="true"><use href="#folder"/></svg>打开输出目录</button>
           <button id="artSave" disabled><svg aria-hidden="true"><use href="#download"/></svg>另存原图</button>
         </div>
+        <div class="actions transfers">
+          <button id="artProcess" disabled>导入图像处理</button>
+          <button id="artBatch" disabled>加入批量转换</button>
+        </div>
       </div>
       <div class="artInfo">
         <strong id="artFile"></strong>
@@ -225,19 +234,20 @@
 <p>若服务离线，请再次双击 Start_Firefly.cmd。路径或端口有变动，可按 README 在面板目录配置 <code>.firefly-local.json</code> 后重启面板。</p>
 <button id="retry" class="accent"><svg><use href="#reset"/></svg>重新检查</button></dialog>
 <dialog id="manual"><div class="row"><h2>第一次绘图</h2><button class="close" aria-label="关闭">×</button></div>
+<p>只处理图片可双击 Start_Image.cmd，无需启动 ComfyUI。作品详情中可把原图送入九宫格、裁剪或批量转换。</p>
 <p>1　双击 Start_Firefly.cmd，等待本机服务就绪。点击右上角连接状态可检查服务和模型。</p>
 <p>2　选择预设和完整的 SDXL 类模型。模型名称来自本机 ComfyUI，不能仅凭文件名确认架构。面板不会自动下载模型或安装节点。风格和构图按钮会增删英文词。输入中文后可核对、修改英文预览，改动原文会重新翻译。关闭「中文自动翻译」可按原文绘图。</p>
 <p>中文翻译在本机运行。首次使用请运行面板文件夹中的 <code>Install_Translation.cmd</code> 联网安装，再刷新页面。纯英文绘图无需安装。「取消翻译」会关闭自动翻译，保留原文。重新勾选即可恢复。</p>
 <p>画面比例有九种，每种提供标准、省显存和高精细三档。选择「自定义宽高」可按 64 像素调节。高分辨率可能超出显存。</p>
 <p>3　点击「开始绘图」，等待模型加载和绘制。显存紧张时，选择带「省显存」的尺寸。Q 版会额外抠图，棋盘格表示透明区域。</p>
-<p>批量绘图可选 1–8 张，点「加入队列」后可改词再加一批。队列逐张生成，最多容纳 32 张。点「暂停后续」后可调整或移除未提交项，当前生成不会中断。关闭网页后进程仍会继续。未确认的任务请先核对，失败项需手动确认重试。</p>
+<p>批量绘图可选 1–8 张，点「加入队列」后可改词再加一批。队列逐张生成，最多容纳 32 张。点「暂停后续」后可调整或移除未提交项，当前生成不会中断。关闭网页后进程仍会继续。重启工作台后，待提交项默认暂停，核对后请手动继续。未确认的任务请先核对，失败项需手动确认重试。</p>
 <p>4　点击成图可放大。原图已自动保存到 ComfyUI 输出目录下的 Firefly 文件夹。「另存原图」可保存额外副本，请在弹窗中选择保存位置，或先确认浏览器下载设置。PNG 可能包含提示词和参数。</p>
 <p>5　画廊可搜索、筛选和收藏。隐藏作品后可从「已隐藏」恢复，原图保留。选择历史作品，点「复用参数」可恢复当时的原文、英文预览、模型、尺寸与固定种子。可在「隐私设置」关闭本地记录。刷新后会查询本面板的未完成任务，不会自动重发。</p></dialog>
 <dialog id="local" aria-labelledby="privacyTitle">
 <div class="row"><h2 id="privacyTitle">本地记录与隐私</h2><button class="close" aria-label="关闭">×</button></div>
 <p id="policy"></p>
 <p>本面板只在本机处理数据。启用保存时，草稿、任务队列、失败记录和画廊信息（包括隐藏的作品）会以明文保存在面板的 <code>.firefly-data</code> 文件夹，包括正反向提示词、英文预览、模型和种子。共用电脑时建议关闭。</p>
-<p>清除或切换设置不会删除 ComfyUI 的历史、PNG 文件及其元数据。</p>
+<p>清除记录或切换设置还会清空图像处理选区、批次和临时下载，请先保存结果。不会删除 ComfyUI 的历史、PNG 文件及其元数据。</p>
 <div class="actions"><button class="closeAction">取消</button><button class="accent" id="apply"></button></div>
 </dialog>
 <dialog id="stop" aria-labelledby="stopTitle">

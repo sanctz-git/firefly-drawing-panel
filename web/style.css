@@ -155,3 +155,17 @@ dialog::backdrop{background:#02090fba;backdrop-filter:blur(5px)}
 .preview{position:static}
 #artGallery{grid-column:1/-1}
 #artGallery,#taskQueue{scroll-margin-top:14px}
+
+#toolTabs{display:flex;gap:4px;border:1px solid #274350;border-radius:13px;padding:4px;background:#07161f}
+#toolTabs button{border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);gap:8px;min-width:108px;padding:8px 18px}
+#toolTabs button[aria-pressed=true],#artDialog .transfers button{color:var(--mint);background:#103538;border-color:#29615a}
+#toolTabs button:hover{color:white}
+#cpu{color:var(--mint);font-size:13px}
+#processing{min-height:50vh}
+#processing>p{margin:3em auto;max-width:90%;text-align:center}
+@media(max-width:760px){
+ .bar{flex-wrap:wrap;height:auto;gap:8px;padding:10px 0}
+ #toolTabs{order:3;width:100%;justify-content:center}
+ #toolTabs button{flex:1;padding:6px;font-size:14px}
+ #cpu{font-size:12px}
+}

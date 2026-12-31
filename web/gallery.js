@@ -111,7 +111,7 @@
     session=null;
     $('artImage').removeAttribute('src');
     $('artImage').hidden=$('artBody').hidden=true;
-    $('artSave').disabled=true;
+    $('artProcess').disabled=$('artBatch').disabled=$('artSave').disabled=true;
     $('artFile').textContent=$('artTask').textContent=$('artFeedback').textContent='';
     $('artFacts').replaceChildren();
     $('artHide').onclick=$('artReuse').onclick=$('artFavorite').onclick=null;
@@ -216,7 +216,7 @@
       if(!live(view)) return;
       view.blob=blob;
       $('artImageHint').hidden=true;
-      $('artImage').hidden=$('artSave').disabled=false;
+      $('artProcess').disabled=$('artBatch').disabled=$('artImage').hidden=$('artSave').disabled=false;
     }catch(err){
       if(!live(view)) return;
       if(err.status===409) return conflict(err);
@@ -225,6 +225,15 @@
     }
   }
 
+  for(const id of ['artProcess','artBatch']){
+    $(id).onclick=()=>{
+      const view=session;
+      if(!view?.blob || !live(view)) return;
+      const file=new File([view.blob],view.item.file,{type:'image/png'});
+      dialog.close();
+      window.images.open(file,id==='artBatch');
+    };
+  }
   $('artSave').onclick=async()=>{
     const view=session;
     if(!view?.blob || !live(view)) return;
