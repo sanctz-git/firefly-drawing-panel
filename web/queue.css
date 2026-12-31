@@ -55,5 +55,5 @@
 @media(max-width:420px),(min-width:851px) and (max-width:960px){
   .taskRow{grid-template-columns:minmax(0,1fr) auto}
   .taskDescription{grid-column:1/-1;grid-row:1}
-  #enqueue{padding:6px 8px}
+  #enqueue{padding:6px 4px;font-size:12px}#enqueue svg{display:none}
 }

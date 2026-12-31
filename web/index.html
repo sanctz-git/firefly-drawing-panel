@@ -95,7 +95,7 @@
 <p class="sub">步数越多越慢，CFG 越高越强调提示词。固定种子便于对比。</p></details>
 <div class="assistLine modes"><label><input type="checkbox" id="compare">固定种子对比</label><label><input type="checkbox" id="quick">快速预览</label></div>
 <p id="modeNote" class="sub" role="status"></p>
-<button id="run" disabled><svg><use href="#spark"/></svg><span>开始绘图</span></button>
+<button id="run" disabled><svg><use href="#spark"/></svg><span>开始绘图 · 1 张</span></button>
 <div id="batchTools">
   <div class="batchControls">
     <label for="batchCount">批量绘图</label>
@@ -103,7 +103,7 @@
       <option value="1" selected>1 张</option><option value="2">2 张</option><option value="3">3 张</option><option value="4">4 张</option>
       <option value="5">5 张</option><option value="6">6 张</option><option value="7">7 张</option><option value="8">8 张</option>
     </select>
-    <button id="enqueue" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h8M4 18h8M18 13v8m-4-4h8"/></svg>加入队列</button>
+    <button id="enqueue" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h8M4 18h8M18 13v8m-4-4h8"/></svg><span>加入队列 · 1 张</span></button>
   </div>
   <p id="batchHint" class="sub">单张依次生成。修改提示词后，可继续添加新批次。</p>
   <p id="batchResult" role="status"></p>

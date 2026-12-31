@@ -13,14 +13,24 @@
 
   function available(){
     const disabled=blocked() || writing || !snapshot || offline;
-    const n=count(), full=pending+n>32;
     $('pauseTasks').disabled=disabled;
     $('taskConfirm').disabled=disabled;
     const singleOnly=$('compare').checked || $('quick').checked;
     if(singleOnly) $('batchCount').value='1';
     $('batchCount').disabled=singleOnly;
-    $('enqueue').disabled=disabled || singleOnly || checking || full || !valid(n) ||
-      !!(issue() || sizeProblem() || translationProblem());
+    const n=count(), full=pending+n>32;
+    const reason=issue() || sizeProblem() || translationProblem();
+    const unavailable=disabled || checking || full || !valid(n) || !!reason;
+    const paused=snapshot?.paused;
+    $('run').disabled=unavailable || busy || queued || (singleOnly && paused);
+    $('run').classList.toggle('busy',busy);
+    $('run').querySelector('span').textContent=busy?$('state').textContent:
+      $('quick').checked?'预览 1 张':$('compare').checked?'对比绘图 · 1 张':
+      (paused?'加入暂停队列':'开始绘图')+' · '+n+' 张';
+    $('enqueue').querySelector('span').textContent='加入队列 · '+n+' 张';
+    $('enqueue').disabled=unavailable || singleOnly || (busy && !active);
+    $('notice').textContent=checking || busy?'':reason || (singleOnly && (paused || queued)?
+      '预览和对比需先继续并完成队列。':queued?'已有任务，请使用「加入队列」继续添加。':'');
     $('taskList').querySelectorAll('button').forEach(btn=>{
       btn.disabled=disabled || btn.dataset.edge==='true';
     });
@@ -207,16 +217,24 @@
     }
   }
 
-  function enqueue(){
-    if($('enqueue').disabled || !validateForm()) return;
-    const p=values(), n=count();
+  function submitDrawing(event){
+    const primary=event.currentTarget===$('run');
+    if(event.detail>1 || event.currentTarget.disabled || $('taskDialog').open || !validateForm()) return;
+    const n=count();
+    // Only immediate single shots use the original status/recovery monitor.
+    if(primary && n===1 && !snapshot.paused) return generateSingle();
+    const p=values();
     if(!valid(n) || pending+n>32) return message('每批 1 至 8 张，队列最多容纳 32 张。');
     const same=unanswered && unanswered.count===n && JSON.stringify(unanswered.p)===JSON.stringify(p);
     const request_id=same?unanswered.request_id:
       Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
     const confirm=n>1 || risky(p,n);
-    const submit=()=>send('enqueue',{request_id,p,count:n,confirm});
-    if(confirm) dialog('确认加入队列？',n+' 张 · '+p.width+' × '+p.height+' · 每张 '+p.steps+' 步。将逐张生成。'+
+    const submit=()=>{
+      flush();
+      return send('enqueue',{request_id,p,count:n,confirm});
+    };
+    if(confirm) dialog('确认加入队列？',n+' 张 · '+p.width+' × '+p.height+' · 每张 '+p.steps+' 步。'+
+      (snapshot.paused?'队列已暂停，继续后逐张生成。':'将逐张生成。')+
       (risky(p,n)?'分辨率较高，显存紧张时建议先选择省显存档。':''),[],'确认加入',submit);
     else submit();
   }
@@ -224,7 +242,7 @@
   function operate(action,ticket='',confirm=false){
     return send('task',{action,ticket,confirm});
   }
-  $('enqueue').onclick=e=>{if(e.detail<2) enqueue();};
+  $('run').onclick=$('enqueue').onclick=submitDrawing;
   $('batchCount').onchange=available;
   $('auto').addEventListener('input',available);
   $('pauseTasks').onclick=()=>operate(snapshot.paused?'resume':'pause');
@@ -232,7 +250,7 @@
     $('queueBody').hidden=!$('queueBody').hidden;
     $('taskToggle').setAttribute('aria-expanded',String(!$('queueBody').hidden));
   };
-  $('taskDialog').onclose=()=>{confirmAction=null;};
+  $('taskDialog').onclose=()=>{if(!$('taskDialog').open) confirmAction=null;};
   $('taskConfirm').onclick=()=>{
     const action=confirmAction;
     confirmAction=null;

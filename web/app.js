@@ -59,11 +59,6 @@ function available(){
   $('clear').disabled=$('privacy').disabled=blocked || busy;
   $('reuse').disabled=blocked || !selected || selected.p.preset==='edit';
   const note=issue();
-  const reason=note||sizeProblem()||translationProblem();
-  $('run').disabled=blocked || busy || checking || queued || !!reason;
-  $('run').classList.toggle('busy',busy);
-  $('run').querySelector('span').textContent=busy?$('state').textContent:'开始绘图';
-  $('notice').textContent=checking || busy?'':reason || (queued?'已有任务，请使用「加入队列」继续添加。':'');
   window.tasks?.available();
   $('modelHint').textContent=health && !stale && note?note:modelHint;
   $('modelHint').classList.toggle('attention',!!health && !stale && !!note);
@@ -718,8 +713,7 @@ function validateForm(){
   return true;
 }
 
-async function generate(){
-  if($('run').disabled || busy || queued || !validateForm()) return;
+async function generateSingle(){
   if($('auto').checked) $('seed').value=random();
   const p=values();
   const quick=$('quick').checked;
@@ -814,7 +808,6 @@ for(const key of ['checkpoint','background']) $(key).onchange=()=>{
 };
 $('random').onclick=()=>{$('auto').checked=false;$('seed').value=random();update();changed();};
 presets.forEach(btn=>btn.onclick=()=>{select(btn.dataset.p);changed();});
-$('run').onclick=generate;
 $('reuse').onclick=()=>{
   if(!selected) return;
   restore(selected.p,true);

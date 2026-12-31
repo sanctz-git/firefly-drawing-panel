@@ -36,7 +36,6 @@
     if(comparing()) hints.push('锁定种子 '+$('seed').value+'。先画原版，再应用优化。每次只画一张。');
     if(quick() && !sizeProblem()) hints.push('本次 '+r.preview.join(' × ')+'，最多 16 步。保留正式尺寸和步数，放大后构图可能变化。');
     $('modeNote').textContent=hints.join(' ');
-    if(!busy) $('run').querySelector('span').textContent=quick()?'预览 1 张':comparing()?'对比绘图 · 1 张':'开始绘图';
   }
 
   // Only change the single request snapshot. Never edit the draft or enqueue a second run.

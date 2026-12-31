@@ -89,6 +89,37 @@ const base='http://127.0.0.1:'+process.argv[2];
     await page.locator('#history button').first().click(); await click('reuse');
     assert.equal(await value('steps'),'16');
     assert.equal(await value('seed'),'20261231');
+    // A lost enqueue acknowledgement must reconcile against /tasks without a second write.
+    await page.setViewportSize({width:1350,height:960});
+    await click('pauseTasks');
+    await page.waitForSelector('#pauseTasks[data-paused=true]');
+    await el('batchCount').selectOption('3');
+    for(const id of ['run','enqueue']) assert.match(await el(id).innerText(),/3 张/);
+    await click('run');
+    await el('taskDialog').getByText('取消').click();
+    assert.equal(sent.length,2);
+    await page.route('**/enqueue',async route=>{
+      sent.push(route.request().postDataJSON());
+      assert.equal((await route.fetch()).status(),200);
+      await route.abort();
+    },{times:1});
+    await el('run').dblclick();
+    await click('taskConfirm');
+    await page.waitForSelector('#message[open]');
+    await el('message').locator('.close').first().click();
+    await page.waitForSelector('#taskList [data-state=queued]:nth-of-type(3)');
+    assert.match(await el('batchResult').innerText(),/已核对/);
+    assert.equal(sent.length,3);
+    assert.equal(sent[2].count,3);
+    assert.equal(sent[2].confirm,true);
+    assert.equal(await page.locator('[data-state=queued]').count(),3);
+    for(let i=0;i<3;i++){
+      await page.locator('[data-action=remove]').first().click();
+      await click('taskConfirm');
+      await page.waitForFunction(n=>document.querySelectorAll('[data-state=queued]').length===n,2-i);
+    }
+    await click('pauseTasks');
+    await page.waitForSelector('#pauseTasks[data-paused=false]');
     await click('imageTab');
     await el('processing').waitFor({state:'visible'});
     await page.locator('[data-mode=crop]').click();
