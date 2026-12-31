@@ -9,9 +9,15 @@ def infer(segments):
     import sentencepiece
 
     base = Path(sys.prefix).parent / 'zh_en'
-    tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(base / 'sentencepiece.model'))
-    translator = ctranslate2.Translator(str(base / 'model'), device='cpu', compute_type='int8',
-                                        inter_threads=1, intra_threads=2)
+    # Native Windows file APIs in both wheels can misread non-ASCII paths.
+    tokenizer = sentencepiece.SentencePieceProcessor(model_proto=(base / 'sentencepiece.model').read_bytes())
+    options = {}
+    if not str(base).isascii():
+        options['files'] = {name: (base / 'model' / name).read_bytes()
+                            for name in ('config.json', 'model.bin', 'shared_vocabulary.json')}
+    translator = ctranslate2.Translator('model' if options else str(base / 'model'),
+                                        device='cpu', compute_type='int8', inter_threads=1,
+                                        intra_threads=2, **options)
     tokens = tokenizer.encode(segments, out_type=str)
     if any(len(row) > 256 for row in tokens):
         raise ValueError

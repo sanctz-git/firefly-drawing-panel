@@ -12,3 +12,10 @@ output/
 outputs/
 downloads/
 *.zip
+/.portable/
+*.safetensors
+*.argosmodel
+*.whl
+*.7z
+*.part*
+*.bin
