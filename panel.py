@@ -34,8 +34,10 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/style.css': ('style.css', 'text/css; charset=utf-8'), '/lake.svg': ('lake.svg', 'image/svg+xml'),
           '/logo.svg': ('logo.svg', 'image/svg+xml')}
 STATIC['/workshop.html'] = ('workshop.html', 'text/html; charset=utf-8')
+STATIC['/editor.html'] = ('editor.html', 'text/html; charset=utf-8')
+STATIC['/canvas.js'] = ('canvas.js', 'text/javascript; charset=utf-8')
 STATIC['/optimizer.js'] = ('optimizer.js', 'text/javascript; charset=utf-8')
-for module in ('gallery', 'queue', 'workshop', 'assistant'):
+for module in ('gallery', 'queue', 'workshop', 'assistant', 'editor'):
     for suffix, mime in (('js', 'text/javascript'), ('css', 'text/css')):
         filename = f'{module}.{suffix}'
         STATIC['/' + filename] = (filename, mime + '; charset=utf-8')

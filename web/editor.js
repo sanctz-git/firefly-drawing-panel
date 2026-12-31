@@ -1,0 +1,274 @@
+'use strict';
+(() => {
+  const $=id=>document.getElementById(id);
+  const all=selector=>[...document.querySelectorAll(selector)];
+  const integer=id=>$(id).valueAsNumber;
+  const modes=all('[data-mode]'), intents=all('[data-intent]');
+  const edgeIds=['left','top','right','bottom'];
+  const notice=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('error',error);};
+  const desk=createDesk($,()=>notice('选区已更新，粉色区域将被重绘。'));
+  let revision, original, base, result, batch, busy=false, previous, page=1, loading=0;
+  let mode='fill',intent='add',choices=[], translates=false;
+  const local=()=>mode==='fill'||mode==='paint';
+  const padding=()=>mode==='expand'?edgeIds.map(id=>integer(id)):[0,0,0,0];
+  const selected=()=>choices.find(c=>c.name===$('model').value);
+  const random=()=>{$('seed').value=crypto.getRandomValues(new Uint32Array(1))[0];};
+  async function request(path,body={},timeout=40000){
+    const binary=body instanceof Blob;
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),timeout);
+    try{
+      const res=await fetch('/'+path,{signal:controller.signal,redirect:'error',
+        ...(body===null?{}:{method:'POST',headers:{'X-Firefly':'1','Content-Type':binary?'application/octet-stream':'application/json'},
+          body:binary?body:JSON.stringify(body)})});
+      if(!res.ok){
+        const err=Error((await res.json()).error||'请求被拒绝。');
+        err.status=res.status;
+        if(res.status===409) invalidate();
+        throw err;
+      }
+      return await (res.headers.get('Content-Type').startsWith('image/')?res.blob():res.json());
+    }finally{clearTimeout(timer);}
+  }
+  function invalidate(){
+    revision=null;
+    location.replace('/editor.html');
+  }
+  function controls(){
+    const model=selected(), blocked=busy||!!batch;
+    desk.lock(blocked);
+    $('settings').disabled=blocked||!!result;
+    $('file').disabled=$('gallery').disabled=$('pick').disabled=blocked;
+    $('reset').disabled=!original||blocked;
+    $('save').disabled=!base;
+    $('accept').disabled=!result||blocked;
+    $('run').disabled=!base||blocked||!!result||!model?.kind||(mode==='style'&&model.kind==='inpaint');
+    $('run').textContent=batch?'生成中…':'生成 '+$('count').value+' 张';
+    $('cancel').hidden=!batch;
+    $('restore').disabled=!previous;
+    $('translate').disabled=!translates;
+    $('capability').textContent=model?.error||(!model?'未检测到可用模型，请检查 ComfyUI。':
+      model.kind==='inpaint'?(mode==='style'?'图生图需选择普通底模。':'9 通道 · 专用 Inpaint 条件编码'):
+      '4 通道 · 普通底模。小物体可能偏移，补背景和扩图可能有接缝。');
+  }
+  function layout(){
+    const edges=padding();
+    if(edges.some(n=>!Number.isInteger(n)||n<0||n>1024)) return notice('每边请输入 0–1024 的整数。',true);
+    desk.layout(local(),edges);
+    if(base && mode==='expand'){
+      const w=base.image.width+edges[0]+edges[2], h=base.image.height+edges[1]+edges[3];
+      if(w>2048||h>2048||w*h>3145728) return notice('扩图后超出画布限制。',true);
+      notice('将只填充新增的 '+w+' × '+h+' 画布外缘。');
+    }
+  }
+  function modeUI(){
+    modes.forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+    intents.forEach(b=>b.setAttribute('aria-pressed',b.dataset.intent===intent));
+    $('styleLine').hidden=mode!=='style';
+    $('featherLine').hidden=mode==='style';
+    $('intent').hidden=mode!=='fill';$('edges').hidden=mode!=='expand';
+    const remove=mode==='fill'&&intent==='remove';
+    $('promptLabel').textContent=remove?'要移除的物体（可留空）':'画面描述';
+    $('guide').textContent=({
+      style:'保持原始比例和输出尺寸。强度越高，构图变化越大。',
+      paint:'用画笔或选区标出要重绘的部分。羽化范围外逐像素保留。',
+      expand:'粉色区域由四边距离自动选中。羽化仅作用于新增边缘。',
+      fill:remove?'圈住要移除的物体。名称会加入反向词，模型尝试补齐背景。':
+        intent==='add'?'圈出位置，描述新增物体。留空时尝试延续周围背景。':'圈住原物体，描述替代内容。留空时尝试补齐背景。'
+    })[mode];
+    $('hint').textContent=local()?'滚轮缩放 · 空格平移 · 粉色为选区，羽化在输出时生效':'滚轮缩放 · 拖动画布平移 · 左右对比可在生成后使用';
+    $('strength').textContent=(integer('denoise')/100).toFixed(2);
+    $('radius').textContent=integer('feather')+' px';
+    layout();controls();
+  }
+  modes.forEach(b=>b.onclick=()=>{
+    mode=b.dataset.mode;$('denoise').value=({style:48,paint:65,fill:90,expand:82})[mode];modeUI();
+  });
+  intents.forEach(b=>b.onclick=()=>{intent=b.dataset.intent;modeUI();});
+  edgeIds.forEach(id=>$(id).oninput=layout);
+  $('denoise').oninput=()=>$('strength').textContent=(integer('denoise')/100).toFixed(2);
+  $('feather').oninput=()=>$('radius').textContent=integer('feather')+' px';
+  $('model').onchange=$('count').onchange=controls;$('dice').onclick=random;
+
+  async function detect(){
+    $('detect').disabled=true;
+    try{
+      const current=$('model').value;
+      choices=(await request('edit/models')).models;
+      $('model').replaceChildren(...choices.map(c=>{
+        const option=new Option(c.name,c.name);option.disabled=!c.kind;return option;
+      }));
+      $('model').value=choices.find(c=>c.kind && c.name===current)?.name||choices.find(c=>c.kind)?.name||'';
+      notice(choices.some(c=>c.kind)?'本机模型已就绪。':'没有可核实的 SDXL 模型。');
+    }catch(err){choices=[];notice(err.message,true);}
+    finally{$('detect').disabled=false;controls();}
+  }
+  $('detect').onclick=detect;
+  function prompts(){return {positive:$('positive').value,negative:$('negative').value};}
+  function setPrompts(p){$('positive').value=p.positive;$('negative').value=p.negative;}
+  $('restore').onclick=()=>{setPrompts(previous);previous=null;controls();};
+  async function improve(translate){
+    const p=prompts();
+    busy=true;controls();
+    try{
+      const draft=translate?await request('translate',p,60000):Optimizer.render(Optimizer.parse(p,$('model').value).fields);
+      previous=p;setPrompts(draft);
+      if(draft.negative!==p.negative) $('negative').parentElement.open=true;
+      notice('已更新草稿，请核对正反向提示词，可点「还原」。');
+    }catch(err){notice(err.message,true);}
+    finally{busy=false;controls();}
+  }
+  $('optimize').onclick=()=>improve(false);$('translate').onclick=()=>improve(true);
+  async function decode(blob){
+    const image=await createImageBitmap(blob);
+    return {blob,image};
+  }
+  function preview(item){
+    result=item;desk.preview(item?.image);
+    $('base').setAttribute('aria-pressed',!item);
+    [...$('candidates').children].forEach(b=>b.setAttribute('aria-pressed',b.entry===item));
+    controls();
+    if(item) $('hint').textContent='拖动滑杆对比 · 「当前底图」返回原选区 · 接受后在新底图上继续';
+    else modeUI();
+  }
+  function load(item){
+    base=item;
+    $('candidates').replaceChildren();
+    desk.load(item.image);preview(null);
+  }
+  async function openFile(file){
+    if(!file||busy||batch) return;
+    if(file.size>16*1024*1024) return notice('文件超过 16 MiB。',true);
+    busy=true;controls();notice('正在读取图片…');
+    try{
+      const blob=await request('edit/source',file);
+      original=await decode(blob);
+      load(original);notice('原图已保留，编辑只生成新文件。');
+    }catch(err){notice(err.message,true);}
+    finally{busy=false;controls();}
+  }
+  $('file').onchange=e=>{openFile(e.target.files[0]);e.target.value='';};
+  $('choose').onclick=$('pick').onclick=()=>$('file').click();
+  document.ondragover=e=>{e.preventDefault();$('stage').classList.add('over');};
+  document.ondragleave=()=>$('stage').classList.remove('over');
+  document.ondrop=e=>{e.preventDefault();$('stage').classList.remove('over');openFile(e.dataTransfer.files[0]);};
+  $('reset').onclick=()=>{load(original);notice('已恢复导入时的原始图。');};
+  $('base').onclick=()=>preview(null);
+  $('accept').onclick=()=>{load(result);notice('已接受候选，可继续编辑或回到原始图。');};
+  $('save').onclick=()=>{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL((result||base).blob);link.download='Firefly-edit-'+Date.now()+'.png';
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+  };
+  async function importTicket(ticket){
+    if(!/^[a-f0-9]{32}$/.test(ticket)) return;
+    try{await openFile(await request('image/'+ticket,null));}
+    catch(err){notice(err.message,true);}
+  }
+  async function gallery(n){
+    const seq=++loading;
+    try{
+      const data=await request('gallery',{revision,page:n,query:'',filter:'all',preset:''});
+      if(seq!==loading) return;
+      page=data.page;
+      $('page').textContent=data.total?page+' / '+data.pages:'还没有作品';
+      $('prev').disabled=page<=1;$('next').disabled=page>=data.pages;
+      $('cards').replaceChildren(...data.items.map(row=>{
+        const b=document.createElement('button'),img=new Image();
+        img.src='/thumb/'+row.ticket;img.alt=row.file;
+        b.append(img,row.p.width+' × '+row.p.height);
+        b.onclick=()=>{$('library').close();importTicket(row.ticket);};
+        return b;
+      }));
+      if(!$('library').open) $('library').showModal();
+    }catch(err){notice(err.message,true);}
+  }
+  $('gallery').onclick=()=>gallery(1);$('prev').onclick=()=>gallery(page-1);$('next').onclick=()=>gallery(page+1);
+  $('close').onclick=()=>$('library').close();
+
+  async function candidate(row){
+    const item=await decode(await request('image/'+row.ticket,null));
+    const b=document.createElement('button');
+    b.entry=item;b.textContent='候选 '+row.index;b.title='种子 '+row.p.seed;
+    b.onclick=()=>preview(item);
+    $('candidates').append(b);
+    if($('candidates').children.length===1) preview(item);
+  }
+  function finish(text,error=false){batch=null;controls();notice(text,error);}
+  async function follow(current,initial){
+    let data=initial, seen=new Set();
+    while(batch===current){
+      try{
+        data??=await request('tasks',{revision});
+        const rows=data.rows.filter(row=>row.batch===current);
+        for(const row of rows){
+          if(row.state==='done'&&!seen.has(row.ticket)){
+            try{await candidate(row);}catch{notice('作品已完成，暂时无法读取，请从画廊打开。',true);}
+            seen.add(row.ticket);
+          }
+        }
+        const active=rows.find(row=>!['done','failed'].includes(row.state));
+        const failure=rows.find(row=>row.state==='failed');
+        if(!active) return finish(failure?.error||(seen.size?'生成完成，点击候选比较或接受。':'本批已移除。'),!!failure);
+        const stage=active.discard?'等待采样结束后丢弃':active.state==='queued'?
+          (data.paused?'已暂停，请在任务队列中继续':'等待提交'):active.state==='uncertain'?'请在任务队列核对状态':'正在本机生成';
+        notice((data.warning||stage)+' · '+active.index+' / '+active.count);
+      }catch(err){notice('正在重新查询本批，未重复提交。'+err.message,true);}
+      data=null;
+      await new Promise(resolve=>setTimeout(resolve,1400));
+    }
+  }
+  $('cancel').onclick=async()=>{
+    $('cancel').disabled=true;
+    try{
+      const r=await request('edit/cancel',{revision,batch});
+      notice(r.draining?'已取消后续候选，当前采样结束后丢弃。':'已移除等待中的候选。');
+    }catch(err){notice(err.message,true);}
+    finally{$('cancel').disabled=false;}
+  };
+  $('run').onclick=async()=>{
+    if(batch||busy||!base||result||!revision) return;
+    for(const el of $('settings').querySelectorAll('input[type=number]')){
+      if(el.closest('[hidden]')) continue;
+      if(!el.value||!el.reportValidity()) return notice('请输入有效的数值。',true);
+    }
+    busy=true;controls();
+    let submitted=false;
+    try{
+      const p={...prompts(),mode:mode==='fill'?intent:mode,edges:padding(),checkpoint:$('model').value,
+        cfg:integer('cfg'),steps:integer('steps'),denoise:integer('denoise')/100,seed:integer('seed'),
+        feather:mode==='style'?0:integer('feather')};
+      if(mode==='style'&&$('style').value) p.positive=[p.positive,$('style').value].filter(Boolean).join(', ');
+      const mask=local()?await desk.exportMask():null;
+      const request_id=crypto.randomUUID().replaceAll('-','');
+      const meta=new TextEncoder().encode(JSON.stringify({revision,request_id,count:+$('count').value,p,size:base.blob.size}));
+      const header=new DataView(new ArrayBuffer(4));header.setUint32(0,meta.length);
+      const body=new Blob([header,meta,base.blob,...(mask?[mask]:[])]);
+      submitted=true;batch=request_id;notice('正在提交…');
+      const data=await request('edit/enqueue',body);
+      $('candidates').replaceChildren();
+      follow(batch,data);
+    }catch(err){
+      if(submitted && !err.status){
+        notice('未确认提交结果，请先核对任务队列。正在查询，未重发。',true);
+        follow(batch);
+      }else finish(err.message,true);
+    }finally{busy=false;controls();}
+  };
+  async function init(){
+    random();modeUI();
+    try{
+      const state=await request('state');
+      revision=state.revision;
+      translates=state.translation.ready;
+      $('translate').title=state.translation.message;
+      await detect();
+      const ticket=location.hash.slice(1);
+      if(ticket) await importTicket(ticket);
+    }catch(err){notice(err.message,true);}
+  }
+  window.addEventListener('focus',async()=>{
+    if(!revision) return;
+    try{if((await request('state')).revision!==revision) invalidate();}catch{}
+  });
+  init();
+})();

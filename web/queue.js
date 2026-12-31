@@ -76,7 +76,7 @@
     description.dataset.action='details';
     description.title='查看任务参数';
     const p=row.p;
-    for(const text of [p.positive, '批次 '+label(row)+' · '+row.index+'/'+row.count+' · 种子 '+p.seed]){
+    for(const text of [p.positive||'AI 编辑 · 智能填补', '批次 '+label(row)+' · '+row.index+'/'+row.count+' · 种子 '+p.seed]){
       const span=document.createElement('span');
       span.textContent=text;
       description.append(span);
@@ -96,7 +96,7 @@
       add('down','↓','下移',row===last);
       add('remove','移除');
     }else if(row.state==='done') add('art','看作品');
-    else if(row.state==='failed') add('retry','重试');
+    else if(row.state==='failed' && p.preset!=='edit') add('retry','重试');
     else if(row.state==='uncertain') add('verify','核对任务');
     item.append(status,description,controls);
     if(row.error){

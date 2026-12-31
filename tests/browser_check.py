@@ -33,6 +33,12 @@ def main():
             assert b['2']['inputs']['text'].startswith('1girl, solo, adult woman aged 18')
             assert 'extra limbs' in b['3']['inputs']['text']
             assert not panel.store.pending
+            from live_edit import sample
+            png = Path(temp)/'landscape.png'
+            sample()[0].save(png)
+            subprocess.run(['node', str(ROOT/'tests/editor_browser.cjs'), str(server.server_port), str(png)],
+                           env=dict(os.environ, TMP=temp, TEMP=temp), timeout=90, check=True)
+            assert not panel.store.pending and len(mock.posts) == 2
         finally:
             for service in (server, mock):
                 service.shutdown()

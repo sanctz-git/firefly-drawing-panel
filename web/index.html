@@ -19,6 +19,7 @@
 <div class="brand"><img src="/logo.svg" alt=""><h1>萤火工作台</h1><span>1.2.2</span></div>
 <nav id="toolTabs" aria-label="工具切换">
 <button id="drawTab" aria-controls="drawing" aria-pressed="true"><svg><use href="#spark"/></svg>绘图</button>
+<a href="/editor.html" target="_blank" rel="noopener" id="editTab">AI 图像编辑 ↗</a>
 <button id="imageTab" aria-controls="processing" aria-pressed="false"><svg><use href="#image"/></svg>图像处理</button></nav>
 <div class="links"><span id="cpu" hidden>本机处理</span><button id="connect" class="pill"><i></i><span id="connected">正在检查</span></button>
 <button id="guide" aria-label="使用指南"><svg><use href="#help"/></svg>指南</button></div></div></header>
@@ -178,7 +179,7 @@
     </label>
     <select id="artPreset" aria-label="按预设筛选">
       <option value="">全部预设</option><option value="portrait">竖版插画</option>
-      <option value="wide">桌面壁纸</option><option value="chibi">Q 版透明</option>
+      <option value="wide">桌面壁纸</option><option value="chibi">Q 版透明</option><option value="edit">AI 编辑</option>
     </select>
   </div>
   <p class="sub" id="artNotice" role="status"></p>
@@ -215,6 +216,7 @@
         </div>
         <div class="actions transfers">
           <button id="artProcess" disabled>导入图像处理</button>
+          <a id="artEdit" target="_blank" rel="noopener">AI 编辑 ↗</a>
           <button id="artBatch" disabled>加入批量转换</button>
         </div>
       </div>

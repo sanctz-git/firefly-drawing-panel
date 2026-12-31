@@ -1,0 +1,86 @@
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const base='http://127.0.0.1:'+process.argv[2];
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-gpu','--disable-background-networking']});
+  try{
+    const page=await browser.newPage({viewport:{width:1350,height:940},locale:'zh-CN',deviceScaleFactor:2});
+    page.setDefaultTimeout(9000);
+    const errors=[],posts=[];
+    let done=false, example;
+    page.on('pageerror',e=>{console.error(e);errors.push(e.message);});
+    page.on('console',m=>{if(m.type()==='error') console.error(m.text());});
+    await page.route('**/*',async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.protocol.startsWith('http') && url.origin!==base) return route.abort();
+      if(url.pathname==='/edit/models')return route.fulfill({json:{models:[{name:'SDXL.safetensors',kind:'base'}]}});
+      if(url.pathname==='/edit/enqueue'){
+        const raw=req.postDataBuffer(),n=raw.readUInt32BE();
+        const m=JSON.parse(raw.subarray(4,4+n));
+        posts.push({m,mask:raw.subarray(4+n+m.size)});
+        if(done)return route.fulfill({json:{rows:[{batch:m.request_id,ticket:'b'.repeat(32),p:m.p,state:'done',index:1}]}});
+      }
+      if(done && url.pathname==='/image/'+'b'.repeat(32))return route.fulfill({body:example,contentType:'image/png'});
+      return route.continue();
+    });
+    const click=id=>page.locator('#'+id).click();
+    await page.goto(base+'/editor.html');
+    await page.waitForFunction(()=>document.querySelector('#model').value);
+    await click('gallery');
+    await page.locator('#cards button').first().click();
+    await page.waitForSelector('#run:enabled');
+    await page.setInputFiles('#file',process.argv[3]);
+    await page.waitForFunction(()=>document.querySelector('#size').textContent.startsWith('768 × 640'));
+    const canvas=page.locator('#canvas');
+    const shot=async width=>{
+      await page.setViewportSize({width,height:940});
+      await page.waitForTimeout(160);
+      assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,aside,fieldset,.options,.film,header')]
+        .filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.scrollWidth,e.clientWidth])),[]);
+      if(process.env.FIREFLY_SCREENSHOTS)await page.screenshot({path:'outputs/ai-'+width+'.png',scale:'css',fullPage:true});
+    };
+    await click('zoom');await click('plus');
+    const rect=await canvas.boundingBox(),cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+    const path=async points=>{
+      await page.mouse.move(...points[0]);await page.mouse.down();
+      for(const point of points.slice(1))await page.mouse.move(...point,{steps:4});
+      await page.mouse.up();
+    };
+    await page.keyboard.down('Space');await path([[cx,cy],[cx+50,cy-25]]);await page.keyboard.up('Space');
+    await page.locator('[data-tool=rect]').click();
+    await path([[cx-50,cy-125],[cx+150,cy+75]]);
+    await click('undo');await click('redo');await click('invert');await click('invert');
+    await page.selectOption('#count','2');
+    await click('run');
+    await page.waitForSelector('#cancel:visible');
+    assert.equal(posts.length,1);
+    assert.equal(posts[0].m.count,2);
+    assert.deepEqual(await page.evaluate(async raw=>{
+      const image=await createImageBitmap(new Blob([Uint8Array.from(atob(raw),c=>c.charCodeAt(0))]));
+      const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+      const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+      return [[302,320],[306,320],[384,320],[462,320],[466,320],[384,238],[384,242],[384,402]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[0]);
+    },posts[0].mask.toString('base64')),[0,255,255,255,0,0,255,0]);
+    await click('cancel');
+    await page.waitForSelector('#run:enabled');
+    await click('clear');
+    await page.locator('[data-tool=lasso]').click();
+    await path([[cx-165,cy-240],[cx-48,cy-188],[cx+8,cy-68],[cx-115,cy-12],[cx-216,cy-94]]);
+    await page.fill('#positive','a red hot air balloon in the sky');
+    await click('optimize');await click('restore');
+    await page.selectOption('#count','1');await click('fit');
+    for(const width of [1350,768,375,320])await shot(width);
+    await page.locator('[data-mode=expand]').click();
+    await shot(320);
+    await page.locator('[data-mode=style]').click();
+    example=posts[0].mask;
+    done=true;
+    await click('run');
+    await page.waitForSelector('#accept:enabled');
+    await page.locator('#compare').press('End');
+    await click('accept');await click('reset');
+    assert.deepEqual(errors,[]);
+    console.log('AI Chrome OK: gallery, import, 2× DPR, pan, zoom, exact mask, undo, redo, cancel, comparison, accept, restore, narrow screens');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

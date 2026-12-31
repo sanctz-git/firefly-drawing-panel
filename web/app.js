@@ -10,7 +10,7 @@ const presets = [...document.querySelectorAll('[data-p]')];
 const tags = [];
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const labels={portrait:'竖版插画',wide:'桌面壁纸',chibi:'Q 版透明'};
+const labels={portrait:'竖版插画',wide:'桌面壁纸',chibi:'Q 版透明',edit:'AI 编辑'};
 let preset='portrait', health=null, checking=false, checkTimer, reconnects=0;
 let enabled=false, revision=null, stale=false, savingPrivacy=false;
 let active=null, busy=false, resumeAction=null;
@@ -57,7 +57,7 @@ function available(){
   const blocked=revision===null || stale || savingPrivacy;
   $('controls').disabled=blocked;
   $('clear').disabled=$('privacy').disabled=blocked || busy;
-  $('reuse').disabled=blocked || !selected;
+  $('reuse').disabled=blocked || !selected || selected.p.preset==='edit';
   const note=issue();
   const reason=note||sizeProblem()||translationProblem();
   $('run').disabled=blocked || busy || checking || queued || !!reason;
@@ -693,7 +693,7 @@ async function recover(reason=''){
     reset();
     storageStatus();
     const p=data.draft||data.active?.p;
-    if(p) restore(p);
+    if(p && p.preset!=='edit') restore(p);
   }
   const completed=!!active && data.history[0]?.ticket===active.ticket;
   renderHistory(data.history,completed);

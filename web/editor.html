@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 图像编辑 · 萤火工作台 1.3.0</title>
+<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/editor.css">
+<script src="/optimizer.js" defer></script><script src="/canvas.js" defer></script><script src="/editor.js" defer></script>
+</head><body>
+<header>
+<a href="/" class="brand" title="返回萤火工作台"><img src="/logo.svg" alt="">萤火<span> / </span>AI 图像编辑</a>
+<div class="line"><button id="pick">打开图片</button><button id="gallery">画廊</button>
+<input hidden id="file" type="file" accept="image/png,image/jpeg,image/webp"></div>
+<div class="line tail"><a href="/#taskQueue" target="_blank" rel="noopener">任务队列 ↗</a><button id="reset">回到原始图</button><button id="save" disabled>导出 PNG ↓</button></div>
+</header>
+<main>
+<section class="desk" aria-label="编辑画布">
+<div class="options line">
+<button id="undo" title="撤销 Ctrl+Z">↶ 撤销</button><button id="redo" title="重做 Ctrl+Y">↷ 重做</button>
+<label>笔径 <input id="brush" type="range" min="1" max="320" value="54"><output id="diameter">54</output></label>
+<button id="invert">反选</button><button id="clear">清空</button><button id="visibility" aria-pressed="true">蒙版</button>
+</div>
+<div class="surface">
+<div id="tools" aria-label="选区工具">
+<button data-tool="brush" title="画笔 B"><svg viewBox="0 0 24 24"><path d="M8 14 18 3q3-2 3 2L11 16M11 16Q11 22 3 21Q5 20 5 16Q6 13 11 16Z"/></svg>画笔</button>
+<button data-tool="erase" title="橡皮擦 E"><svg viewBox="0 0 24 24"><path d="m3 15 11-12 7 7-10 11H9ZM8 10l7 7M10 21h11"/></svg>橡皮</button>
+<button data-tool="rect" title="矩形 M"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" stroke-dasharray="3 3"/></svg>矩形</button>
+<button data-tool="lasso" title="套索 L"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="9" ry="6"/><circle cx="9" cy="16" r="2"/><path d="M9 18q3 5 8 1"/></svg>套索</button>
+<button data-tool="pan" title="平移 H 或按住空格"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg>平移</button>
+</div>
+<div id="stage">
+<canvas id="canvas" aria-label="缩放和绘制区域"></canvas>
+<div id="empty"><svg viewBox="0 0 64 54"><path d="M18 6H9a6 6 0 0 0-6 6v32q0 6 6 6h46q6 0 6-6V29M3 40l17-17 16 15 8-8 17 16M47 1q0 14-14 14 14 0 14 14 0-14 14-14Q47 15 47 1Z"/></svg>
+<h1>拖入图片，开始编辑</h1><p>PNG · JPEG · WebP　最多 16 MiB</p>
+<button class="primary" id="choose">选择本机图片</button>
+<p>单边 64–2048 px · 最多 3,145,728 像素</p><a href="/#images" target="_blank" rel="noopener">大图先去图像工坊缩小 ↗</a></div>
+</div></div>
+<div class="line status"><span id="size">未打开图片</span><div class="line tail"><button id="minus" aria-label="缩小">−</button><button id="zoom">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit">适合窗口</button></div></div>
+<div class="film">
+<div class="line" id="versions"><button id="base">当前底图</button><div class="line" id="candidates"></div><button id="accept" class="tail" disabled>接受并继续编辑</button></div>
+<label id="compareLine" hidden>底图 <input type="range" id="compare" min="0" max="100" value="0"> 生成图</label>
+<p id="hint">滚轮缩放 · 空格拖动平移 · 粉色表示选区</p></div>
+</section>
+<aside>
+<fieldset id="settings">
+<div id="modes"><button data-mode="style">图生图</button><button data-mode="paint">局部重绘</button><button data-mode="fill">生成填充</button><button data-mode="expand">扩图</button></div>
+<div id="intent" class="line" hidden><button data-intent="add">添加</button><button data-intent="replace">替换</button><button data-intent="remove">移除</button></div>
+<div id="edges" hidden><p>外扩距离 · px</p><div class="line">
+<label>左<input id="left" type="number" value="128" min="0" max="1024"></label>
+<label>上<input id="top" type="number" value="0" min="0" max="1024"></label>
+<label>右<input id="right" type="number" value="128" min="0" max="1024"></label>
+<label>下<input id="bottom" type="number" value="0" min="0" max="1024"></label></div></div>
+<label id="styleLine" hidden>风格改造<select id="style"><option value="">按提示词</option><option value="watercolor painting, textured paper">水彩</option><option value="anime illustration, clean line art">动漫插画</option><option value="cinematic photography, natural light">电影摄影</option><option value="oil painting, bold brushstrokes">油画</option></select></label>
+<p id="guide"></p>
+<label id="promptLabel" for="positive">画面描述</label>
+<textarea id="positive" rows="3" maxlength="1200" placeholder="描述希望出现的内容，也可以留空"></textarea>
+<div class="line assist"><button id="optimize">优化提示词</button><button id="translate">离线翻译</button><button id="restore" disabled>还原</button></div>
+<details><summary>反向提示词</summary><textarea id="negative" aria-label="反向提示词" rows="2" maxlength="1200" placeholder="不希望出现的内容"></textarea></details>
+<div class="line"><label for="model">本机模型</label><button class="tail" id="detect">重新检测</button></div>
+<select id="model"></select><p id="capability"></p>
+<label class="slider">重绘强度<input id="denoise" type="range" value="78" min="5" max="100"><output id="strength"></output></label>
+<label id="featherLine" class="slider">边缘羽化<input type="range" id="feather" min="0" max="64" value="8"><output id="radius"></output></label>
+<div class="line numbers">
+<label>种子<input type="number" id="seed" min="0" max="4294967295" step="1"></label>
+<button id="dice" aria-label="换一个随机种子" title="换一个随机种子">⚄</button>
+<label>候选<select id="count"><option value="1">1 张</option><option value="2">2 张</option><option value="3">3 张</option></select></label></div>
+<details><summary>采样设置 · DPM++ 2M / Karras</summary><div class="line"><label>步数<input type="number" id="steps" min="1" max="36" value="22"></label><label>CFG<input type="number" id="cfg" min="1" max="12" step="0.5" value="6"></label></div></details>
+</fieldset>
+<footer>
+<p id="message" role="status"></p>
+<button id="run" class="primary" disabled>生成 1 张</button><button id="cancel" hidden>取消本批</button>
+<p>仅本机处理 · 候选逐张进入画廊，接受后更换底图。原始文件始终保留。</p>
+</footer></aside>
+</main>
+<dialog id="library"><div class="line"><h2>从画廊导入</h2><button id="close" class="tail">关闭</button></div><div id="cards"></div><div class="line"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></dialog>
+</body></html>

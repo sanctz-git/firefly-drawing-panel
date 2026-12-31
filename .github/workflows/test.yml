@@ -36,4 +36,6 @@ jobs:
           node --check web/gallery.js
           node --check web/assistant.js
           node --check web/optimizer.js
-          node --test tests/optimizer.cjs
+          node --check web/canvas.js
+          node --check web/editor.js
+          node --test tests/optimizer.cjs tests/canvas.cjs

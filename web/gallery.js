@@ -160,10 +160,13 @@
 
   function facts(item){
     const p=item.p;
+    $('artEdit').href='/editor.html#'+item.ticket;
+    $('artReuse').hidden=p.preset==='edit';
     const fields=[
       ['生成时间',date(item).toLocaleString('zh-CN',{hour12:false})],
       ['预设',labels[p.preset]+' · '+p.width+' × '+p.height],
       ['绘图模型',p.checkpoint],
+      ['编辑参数',p.preset==='edit'?p.mode+' · 强度 '+p.denoise+' · 羽化 '+p.feather+' px':null],
       ['抠图模型',p.preset==='chibi'?p.background:null],
       ['种子',p.seed],['采样参数',p.steps+' 步 · CFG '+p.cfg],
       ['正向提示词',p.positive],['反向提示词',p.negative],
