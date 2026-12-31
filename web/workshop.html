@@ -1,11 +1,12 @@
 <link rel="stylesheet" href="/workshop.css">
 <main>
-<nav aria-label="工具"><button data-mode="grid" class="on"><b data-icon="grid"></b>高清九宫格</button><button data-mode="crop"><b data-icon="crop"></b>图片裁剪</button><button data-mode="batch"><b data-icon="stack"></b>批量转换</button></nav>
+<nav aria-label="工具"><button data-mode="grid" class="on"><b data-icon="grid"></b>高清九宫格</button><button data-mode="crop"><b data-icon="crop"></b>图片裁剪</button><button data-mode="batch"><b data-icon="stack"></b>缩放与批量转换</button></nav>
 <div id="alert" role="alert" hidden></div>
 <div class="columns">
 <section id="editor">
 <div class="top"><div id="source"><strong id="name">选择图片</strong><span id="details">支持 PNG、JPEG、WebP</span></div>
 <input hidden type="file" accept="image/png,image/jpeg,image/webp" id="file">
+<button id="fromGallery">从画廊选择</button>
 <button id="open" class="outlined"><b data-icon="upload"></b><span>导入图片</span></button></div>
 <div id="stage">
 <div id="photo" hidden><img id="image" draggable="false" alt="原图预览"><div id="selection" tabindex="0" aria-label="移动选区，方向键每次一像素">
@@ -56,9 +57,16 @@
 </section></div>
 </main>
 <dialog><div class="top"><h2>使用说明</h2><button id="close">关闭</button></div>
-<h3>导入与选区</h3><p>首次打开显示内置示例。点「导入图片」或把文件拖到左侧。拉动四角、移动框，或输入左上角 X、Y 和宽高。选中框后用方向键微调，按住 Shift 每次移动 10 px。预览为缩略图，输出从原图计算。</p>
+<h3>导入与选区</h3><p>首次打开显示内置示例。点「从画廊选择」直接使用本机作品，或点「导入图片」、拖入本机文件。缩放与批量转换支持跨页多选。拉动四角、移动框，或输入左上角 X、Y 和宽高。选中框后用方向键微调，按住 Shift 每次移动 10 px。预览为缩略图，输出从原图计算。</p>
 <h3>高清九宫格</h3><p>先框出正方形。默认 PNG 原生分片，按左上到右下 01–09 排列。除不尽的像素会分给后面的行列，拼回无遗漏。要九张完全等大且不缩放，请将选区边长设为 3 的倍数。</p>
 <p>1000 万与 1200 万是每张目标，分别为 3163 和 3465 px 见方。目标模式会放大或缩小，使用 Lanczos 逐片取样，不恢复原本不存在的细节。平台可能再次压缩。</p>
 <h3>裁剪与转换</h3><p>裁剪导出 PNG。批量最多 30 张，按队列编号打包，失败的图片会标出。PNG 与 WebP 支持透明，JPEG 有损，透明图必须选底色。只支持静态 PNG、JPEG、WebP，单图 ≤80 MiB、1.2 亿像素、单边 ≤24000 px，详见随附说明。</p>
 <h3>本机与隐私</h3><p>图片和临时结果只在本机处理，不写入绘图历史。下载后再按 Ctrl+C 关闭服务。结果约 1 小时后清理。尊重 EXIF 方向，保留 RGB ICC，去除 EXIF 定位等元数据。不调色、不重绘。</p>
+</dialog>
+<dialog id="picker" aria-labelledby="pickerTitle">
+<div class="top"><h2 id="pickerTitle">从画廊选择</h2><button id="pickerClose">取消</button></div>
+<p id="pickerInfo" role="status"></p>
+<div id="works"></div>
+<div class="pickerBar"><button id="prevWork">上一页</button><span id="workPage"></span><button id="nextWork">下一页</button>
+<button class="primary" id="importWorks" disabled>导入所选</button></div>
 </dialog>

@@ -126,6 +126,14 @@ async function inspect(file){
  if(!file.size||file.size>80*1048576)throw Error("文件为空或超过 80 MiB。");
  return api("preview",file);
 }
+// Gallery selections are tickets from the current panel, never file paths.
+async function sourceFile(item){
+ if(item instanceof File)return item;
+ if(!live()||!/^[a-f0-9]{32}$/.test(item.ticket))throw Error("作品已失效。");
+ const blob=await request("image/"+item.ticket,null,35000);
+ if(!live()||blob.type!=="image/png")throw Error("作品已失效。");
+ return new File([blob],item.file,{type:"image/png"});
+}
 async function load(list,sample=false){
  if(busy||!list.length)return;
  resetResult();
@@ -134,28 +142,31 @@ async function load(list,sample=false){
  lock(true);
  try{
   if(batch){
-   for(const file of list){
+   for(const item of list){
     progress("正在读取第 "+(files.length+1)+" 张…");
-    const entry={file};
+    const entry={file:{name:item instanceof File?item.name:item.file}};
     try{
      if(!live())return;
-     entry.meta=await inspect(file);
+     entry.file=await sourceFile(item);
+     entry.meta=await inspect(entry.file);
      const img=new Image();img.src=entry.meta.url;await img.decode();
      const cv=document.createElement("canvas");cv.width=cv.height=112;
      const scale=112/Math.max(img.width,img.height),w=img.width*scale,h=img.height*scale;
      cv.getContext("2d").drawImage(img,(112-w)/2,(112-h)/2,w,h);
      entry.thumb=cv.toDataURL();delete entry.meta.url;
-    }catch(e){entry.err=message(e);entry.meta=null}
+    }catch(e){if(e.status===409)return conflict(e);entry.err=message(e);entry.meta=null}
+    if(!live())return;
     files.push(entry);
    }
   }else{
    progress("正在读取原图…");
-   const file=list[0], meta=await inspect(file);
+   const file=await sourceFile(list[0]), meta=await inspect(file);
    const img=new Image();img.src=meta.url;await img.decode();
+   if(!live())return;
    single={file,meta,sample,img};$("#image").src=meta.url;
   }
   resetResult();render();
- }catch(e){show("#progress",false);error(message(e))}
+ }catch(e){if(e.status===409)return conflict(e);show("#progress",false);error(message(e))}
  finally{lock(false)}
 }
 function render(){
@@ -371,6 +382,71 @@ async function generate(){
  }catch(e){show("#progress",false);error(message(e))}
  finally{lock(false);if(batch)renderQueue()}
 }
+const picker=$("#picker"), selectedWorks=new Map();
+let workPage=1, pickerEpoch=0;
+function selection(){
+ const many=mode==="batch", limit=many?30-files.length:1;
+ $("#importWorks").disabled=!selectedWorks.size;
+ set("#importWorks","导入所选 · "+selectedWorks.size+" 张");
+ for(const b of all("#works button")){
+  const chosen=selectedWorks.has(b.dataset.ticket);
+  b.setAttribute("aria-pressed",chosen);
+  b.disabled=many&&!chosen&&selectedWorks.size>=limit;
+ }
+}
+async function browse(n){
+ const seq=++pickerEpoch;
+ $("#works").replaceChildren();
+ $("#prevWork").disabled=$("#nextWork").disabled=true;
+ set("#workPage","");set("#pickerInfo","正在读取画廊…");
+ try{
+  const data=await request("gallery",{revision:rev,page:n,query:"",filter:"all",preset:""});
+  if(seq!==pickerEpoch||!picker.open||!live())return;
+  workPage=data.page;
+  set("#workPage",workPage+" / "+data.pages);
+  $("#prevWork").disabled=workPage<=1;$("#nextWork").disabled=workPage>=data.pages;
+  set("#pickerInfo",!data.total?"暂无可选作品，请先绘图或直接导入本机图片。":
+   mode==="batch"?"按选择顺序导入，可跨页多选。本次最多 "+(30-files.length)+" 张。":"选择一张作品，导入后替换当前图片。");
+  for(const {ticket,file,p} of data.items){
+   if(!/^[a-f0-9]{32}$/.test(ticket))continue;
+   const b=document.createElement("button"),img=new Image();
+   b.dataset.ticket=ticket;b.title=file;
+   img.src="/thumb/"+ticket;img.alt=file;img.loading="lazy";
+   b.append(img,wh(p.width,p.height)+" · "+ticket.slice(0,6));
+   b.onclick=()=>{
+    if(selectedWorks.has(ticket))selectedWorks.delete(ticket);
+    else{
+     if(mode!=="batch")selectedWorks.clear();
+     selectedWorks.set(ticket,{ticket,file});
+    }
+    selection();
+   };
+   $("#works").append(b);
+  }
+  selection();
+ }catch(e){
+  if(seq!==pickerEpoch||!live())return;
+  if(e.status===409)return conflict(e);
+  set("#pickerInfo",message(e));
+ }
+}
+$("#fromGallery").onclick=()=>{
+ if(busy||!live())return;
+ if(mode==="batch"&&files.length>=30)return error("每批最多 30 张，请先移除部分图片。");
+ selectedWorks.clear();selection();picker.showModal();browse(1);
+};
+$("#prevWork").onclick=()=>browse(workPage-1);
+$("#nextWork").onclick=()=>browse(workPage+1);
+$("#pickerClose").onclick=()=>picker.close();
+picker.onclose=()=>{
+ if(picker.open)return;
+ ++pickerEpoch;selectedWorks.clear();$("#works").replaceChildren();
+};
+$("#importWorks").onclick=()=>{
+ if(!live()||busy||!picker.open)return;
+ const items=[...selectedWorks.values()];
+ picker.close();load(items);
+};
 $("#go").onclick=generate;
 $("#open").onclick=$(".empty").onclick=()=>$("#file").click();
 $("#file").onchange=e=>{load([...e.target.files]);e.target.value=""};
