@@ -78,6 +78,7 @@ class Portable(unittest.TestCase):
         f = self.root/'example.part01'
         f.write_bytes(bytes(range(128)))
         finish.tools(self.root, [pack.record(f)], 128)
+        self.assertNotIn(b'\r', (self.root/'SHA256SUMS.txt').read_bytes())
         return f
 
     def run_ps(self, *flags):

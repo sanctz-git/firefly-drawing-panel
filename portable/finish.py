@@ -87,7 +87,8 @@ def tools(out, parts, size):
     for f in out.iterdir():
         if f.name not in sums:
             sums[f.name] = sha(f)
-    (out/'SHA256SUMS.txt').write_text(''.join(f'{v}  {k}\n' for k, v in sorted(sums.items())), encoding='utf-8')
+    (out/'SHA256SUMS.txt').write_text(''.join(f'{v}  {k}\n' for k, v in sorted(sums.items())),
+                                      encoding='utf-8', newline='\n')
 
 
 def finish(volumes, out, light):
