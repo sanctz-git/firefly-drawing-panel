@@ -13,33 +13,13 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from components import ARCHIVE, BASE, CACHE, EDIT, HERE, INPUTS, MODELS, checked, sha
+from runtime_list import PY, SITE, runtime_file
 
 CAP = 1800 * 1024**2
 LIMIT = 2**31
 PREFIX = 'Firefly-1.3.0'
 LIGHT = 'FireflyWorkbench-1.3.0.zip'
 LIGHT_HASH = '726d3e54bca87e78f359f32a4734dcbbdcc839892d53f3e5d40b1375cb907961'
-PY = 'python_embeded'
-SITE = PY+'/Lib/site-packages/'
-COMFY = ('alembic_db api_server app blueprints comfy comfy_api comfy_api_nodes comfy_config '
-         'comfy_execution comfy_extras middleware utils alembic.ini comfyui_version.py cuda_malloc.py '
-         'default_workflow.json execution.py folder_paths.py hook_breaker_ac10a0.py latent_preview.py '
-         'LICENSE main.py node_helpers.py nodes.py protocol.py pyproject.toml README.md requirements.txt server.py').split()
-
-
-def runtime_file(path):
-    parts = path.split('/')
-    if any(x.lower().startswith('.git') or x == '__pycache__' for x in parts):
-        return False
-    if parts[-1] in ('direct_url.json', 'RECORD') or path.endswith(('.pyc', '.pyo')):
-        return False
-    if parts[0] == 'ComfyUI':
-        return parts[1] in COMFY or path.startswith('ComfyUI/models/configs/')
-    if parts[0] != PY:
-        return False
-    if len(parts) == 2:
-        return path.endswith(('.pyd', '.exe', '.dll', '.zip', '._pth', '.cat', 'LICENSE.txt'))
-    return path.startswith(SITE) and not parts[3].startswith(('pygit2', 'comfyui_embedded_docs'))
 
 
 def record(path, target=''):
