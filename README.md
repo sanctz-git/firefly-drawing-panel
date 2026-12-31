@@ -2,6 +2,8 @@
 
 Windows 本地工作台，包含 ComfyUI 绘图、独立 AI 编辑和 CPU 图像工坊。可从作品画廊直接导入原图。非 ComfyUI 官方项目。
 
+**1.3.0 下载选择**　下表适用于已有环境的 Lite。另有 [Public Portable 1.3.0 本地发布候选](docs/Public-Portable-1.3.0/发布说明.md)，含工作台和四个绘图模型。**首次必须联网**，双击 `Install-Public.cmd` 确认许可并获取官方运行环境和中译英组件，之后用 `FireflyPublic/Start_Portable.cmd` 离线启动。当前尚未上传公开附件。
+
 | 想做什么 | 双击入口 | 需要的环境 |
 | --- | --- | --- |
 | 切九宫格、裁剪、批量缩放或转格式 | [Start_Image.cmd](Start_Image.cmd) | Python 3.9+，Pillow 10+，无需 ComfyUI 或显卡 |

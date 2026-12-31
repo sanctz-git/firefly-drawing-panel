@@ -1,0 +1,379 @@
+{
+  "app": {
+    "bytes": 207242,
+    "name": "Firefly-Public-1.3.0-app.zip",
+    "sha256": "68d0368fd4353814833c2d83dc633a0eef811d775ea232884fbed0faf215e78f"
+  },
+  "edition": "Public Portable",
+  "firstRunOnline": true,
+  "models": {
+    "ComfyUI/models/background_removal/birefnet.safetensors": [
+      444473596,
+      "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154"
+    ],
+    "ComfyUI/models/checkpoints/Illustrious-XL-v1.0.safetensors": [
+      6938040736,
+      "735cf3fefcbdc4f7817f53247e38b836ffd27c7641af6d8daa21d245242cb4bd"
+    ],
+    "ComfyUI/models/checkpoints/SDXL-Inpainting-0.1-local-fp16.safetensors": [
+      6938069714,
+      "ff312d869eba818622430a8efdd8c0687255658a4c8b5c599f56332095c6d0a0"
+    ],
+    "ComfyUI/models/checkpoints/sd_xl_base_1.0.safetensors": [
+      6938078334,
+      "31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b"
+    ]
+  },
+  "notices": [
+    {
+      "bytes": 1067,
+      "name": "LICENSE",
+      "sha256": "a84321b1e620b669f6741b7604d402202104643100a4d92f9260f41a111a0a2c"
+    },
+    {
+      "bytes": 2931,
+      "name": "PUBLIC-NOTICE.md",
+      "sha256": "3c470a59ad77a0caab1a121423b4ba6d6d473bf10deb029aa4c11f63c35b44d0"
+    },
+    {
+      "bytes": 2006,
+      "name": "PUBLIC-README.txt",
+      "sha256": "b131625230bb7d561762eada19694346a7ecfe5c059b22858e6cdb4f877cdfd8"
+    },
+    {
+      "bytes": 14109,
+      "name": "OpenRAIL.md",
+      "sha256": "19b6998b569b53ac1fc2158a8a3202c8699a9a4605b47075715d9c96be7fb6d0"
+    },
+    {
+      "bytes": 1066,
+      "name": "BiRefNet-LICENSE",
+      "sha256": "92a7089e0915fc32bc40067560b398f1e6a7a5958abd7d04eda393629a5acefb"
+    }
+  ],
+  "parts": [
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-sd_xl_base_1.0.part01",
+      "sha256": "b4411e24687dccd72d0ccdc631f7f44dfb1a58956e0302d49eca70363fe15afa",
+      "target": "ComfyUI/models/checkpoints/sd_xl_base_1.0.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-sd_xl_base_1.0.part02",
+      "sha256": "d13b3427beda34bb4d180653cce2980b183c6c846d53d4e0910f6bc5b82a492f",
+      "target": "ComfyUI/models/checkpoints/sd_xl_base_1.0.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-sd_xl_base_1.0.part03",
+      "sha256": "5d8e98e6274af7d1e40c7ce6af3bce3c7d397a543940cb2984275f55480d5be6",
+      "target": "ComfyUI/models/checkpoints/sd_xl_base_1.0.safetensors"
+    },
+    {
+      "bytes": 1275767934,
+      "name": "Firefly-1.3.0-sd_xl_base_1.0.part04",
+      "sha256": "747879c5ecec6ab9e0d674a2eb1bf7bbe55c89fbd836d908cb2b2718ddabce6a",
+      "target": "ComfyUI/models/checkpoints/sd_xl_base_1.0.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-Illustrious-XL-v1.0.part01",
+      "sha256": "b571715b8db65bf77b71038829b04783e062952f923f03a6c5605a790cf36c0a",
+      "target": "ComfyUI/models/checkpoints/Illustrious-XL-v1.0.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-Illustrious-XL-v1.0.part02",
+      "sha256": "6a6019c9f7db6129b46bd472d884f3287e550c0d371c3221318eeabf37ad348b",
+      "target": "ComfyUI/models/checkpoints/Illustrious-XL-v1.0.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-Illustrious-XL-v1.0.part03",
+      "sha256": "ae0bc82e37458854ed4f2452a52a1440b00d95dbc3d31d557e47cd3cedd84401",
+      "target": "ComfyUI/models/checkpoints/Illustrious-XL-v1.0.safetensors"
+    },
+    {
+      "bytes": 1275730336,
+      "name": "Firefly-1.3.0-Illustrious-XL-v1.0.part04",
+      "sha256": "64d348de993642f84eb6d645555eddf1c787badc5e8487035ec76c3d6ae4d6e7",
+      "target": "ComfyUI/models/checkpoints/Illustrious-XL-v1.0.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-SDXL-Inpainting-0.1-local-fp16.part01",
+      "sha256": "9c996054c7ae30ff65c6a35e958a400bfdc5fa78e46916ddca654e0c532b8da2",
+      "target": "ComfyUI/models/checkpoints/SDXL-Inpainting-0.1-local-fp16.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-SDXL-Inpainting-0.1-local-fp16.part02",
+      "sha256": "0f8b56c822a533f0fd493e8fe0def4f994024d40eb5c27d68d3e9b31ceaf83d2",
+      "target": "ComfyUI/models/checkpoints/SDXL-Inpainting-0.1-local-fp16.safetensors"
+    },
+    {
+      "bytes": 1887436800,
+      "name": "Firefly-1.3.0-SDXL-Inpainting-0.1-local-fp16.part03",
+      "sha256": "df562cdb9e3c55013fa5f610d1aac06b147801210f7c70db268b36024b4258ba",
+      "target": "ComfyUI/models/checkpoints/SDXL-Inpainting-0.1-local-fp16.safetensors"
+    },
+    {
+      "bytes": 1275759314,
+      "name": "Firefly-1.3.0-SDXL-Inpainting-0.1-local-fp16.part04",
+      "sha256": "8f75afe96a0868e1e4a7f046589b8b2b8a4edab911026ebfb1a97597ce657e20",
+      "target": "ComfyUI/models/checkpoints/SDXL-Inpainting-0.1-local-fp16.safetensors"
+    },
+    {
+      "bytes": 444473596,
+      "name": "Firefly-1.3.0-birefnet.part01",
+      "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154",
+      "target": "ComfyUI/models/background_removal/birefnet.safetensors"
+    }
+  ],
+  "payload": {
+    "ComfyUI/models/checkpoints/SDXL-Inpainting-0.1-local-fp16.safetensors.NOTICE.txt": [
+      271,
+      "b56651d0fa438e8cb7c525a29d3e736f7eb2f2bca44b0fa0944c725b65f594ec"
+    ],
+    "LICENSE": [
+      1067,
+      "a84321b1e620b669f6741b7604d402202104643100a4d92f9260f41a111a0a2c"
+    ],
+    "PUBLIC-NOTICE.md": [
+      2931,
+      "3c470a59ad77a0caab1a121423b4ba6d6d473bf10deb029aa4c11f63c35b44d0"
+    ],
+    "PUBLIC-README.txt": [
+      2006,
+      "b131625230bb7d561762eada19694346a7ecfe5c059b22858e6cdb4f877cdfd8"
+    ],
+    "Start_Portable.cmd": [
+      397,
+      "312e91a7c3a715e6f28de1cf5ee6fc4dac2cc706dcd46ea120200a7135f2043e"
+    ],
+    "ThirdParty/BiRefNet-LICENSE": [
+      1066,
+      "92a7089e0915fc32bc40067560b398f1e6a7a5958abd7d04eda393629a5acefb"
+    ],
+    "ThirdParty/CC-BY.txt": [
+      18657,
+      "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+    ],
+    "ThirdParty/CTranslate2-LICENSE": [
+      1115,
+      "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb"
+    ],
+    "ThirdParty/OpenRAIL.md": [
+      14109,
+      "19b6998b569b53ac1fc2158a8a3202c8699a9a4605b47075715d9c96be7fb6d0"
+    ],
+    "ThirdParty/SentencePiece-LICENSE": [
+      11358,
+      "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    "ThirdParty/argos-license": [
+      1085,
+      "f90866ab74c1b756cc6f7420aed109f598320c9b660aeadbcec6458d0c1a4e1f"
+    ],
+    "ThirdParty/base.md": [
+      8668,
+      "40d263065b8a3e9a41996c257e11463fd97ae956ebf4e3f8b9625e0d78183893"
+    ],
+    "ThirdParty/bi.md": [
+      1907,
+      "8b944bdd97a09fe3181e860a0d0a2958d580546b114753d6e9511596da7b7dd5"
+    ],
+    "ThirdParty/ill.md": [
+      3897,
+      "65bae523e04ea25d08f9a06beda888b5376eedd9915ac8600b97307ebe1db8b6"
+    ],
+    "ThirdParty/inpaint.md": [
+      4861,
+      "80f91748ac64a5f0a72d7b133fc6a2ff5291a35464ea341960b8c23ea59affa4"
+    ],
+    "ThirdParty/model-sources.json": [
+      2316,
+      "e0084dbba488bb1048665933ac1f77c81bc79680b0ae70e56f40c0aaf003bf48"
+    ],
+    "Workbench/LICENSE": [
+      1067,
+      "a84321b1e620b669f6741b7604d402202104643100a4d92f9260f41a111a0a2c"
+    ],
+    "Workbench/VERSION": [
+      6,
+      "64d23f858ef51b0f996e4966d4e27c0371b437e2d2787890b1f7ad22d4ec5663"
+    ],
+    "Workbench/firefly_editor.py": [
+      19003,
+      "275b1cb7b68d73999342e2e798738ae9cad93f9d269ef8eede2afb2aac9fbc20"
+    ],
+    "Workbench/firefly_images.py": [
+      8515,
+      "29c3da1c3bb07c8479fbedf946588d9016c5a77aef4e1c48500ac507ccb8610a"
+    ],
+    "Workbench/firefly_models.py": [
+      11842,
+      "775af204284e6b7a404f8908367b73a7712cf51eb96bc597868403367147643c"
+    ],
+    "Workbench/firefly_paths.py": [
+      7443,
+      "2b8e80c7e9185d4d04e3cbee69aa8ae7db7c30295db5eb3420645dbcd6a7b9de"
+    ],
+    "Workbench/firefly_startup.py": [
+      7638,
+      "dcb696770a4aaaa9abe5fe7e1afbfe6c4e6ff54343e8ab1efb69ca645ad47ad6"
+    ],
+    "Workbench/firefly_state.py": [
+      25994,
+      "c572fc97953940d7da4d45172475890c81be3793776582b4f7675094b5afb9a4"
+    ],
+    "Workbench/firefly_translation.py": [
+      8015,
+      "265684b0d71dbf8b6f7741550641e9de1d653f91824bd62c8fa6ff10832fbde8"
+    ],
+    "Workbench/firefly_workshop.py": [
+      15774,
+      "23955baacd9964ab7643fcce85b4b1bb3fb6c3f69d6ac7af36ff5d80500b72f5"
+    ],
+    "Workbench/panel.py": [
+      30211,
+      "c60519f8dc8c5c3814575151d1f4c77c6beb5e6cacece59e6273cc5f05201d33"
+    ],
+    "Workbench/translation_worker.py": [
+      1932,
+      "b3c173048ba8cfe8b5bd4236a8e9d2ebf13220b56298a4a286aab250ec044501"
+    ],
+    "Workbench/web/app.js": [
+      33389,
+      "f4a1b4597264e025711adf9b7fcb39fa7d6433e4c2c80ddffc82e7d51be77347"
+    ],
+    "Workbench/web/assistant.css": [
+      2478,
+      "b424e42fe0ed4f48a53644583f18b1174090f291a870be9efcad57c140ebb7e6"
+    ],
+    "Workbench/web/assistant.js": [
+      8858,
+      "d90b685f4f4722859b228f888488fbac7b4d562afcf03cc66a5c5eb0a0c0ca0c"
+    ],
+    "Workbench/web/canvas.js": [
+      9749,
+      "e13c7bf64b2902afea69e14c6b478b35508781f4108a253fd125ceff9131af4c"
+    ],
+    "Workbench/web/editor.css": [
+      6011,
+      "68043cadd6a05f8895e2db3ad98bdee76e97182dd545e5a8e4411203e68ad462"
+    ],
+    "Workbench/web/editor.html": [
+      6997,
+      "5a98ef8ac2ae0aa75c84447e5ce7b535344dc333cfb9ea8387d65e6ca6770738"
+    ],
+    "Workbench/web/editor.js": [
+      14190,
+      "e47dccdceb9d0272336447d84f2c32db0fea00bae9552d240748b2cc266264b1"
+    ],
+    "Workbench/web/gallery.css": [
+      4975,
+      "cb0e6b5e80cf0ee3297b1b28b0ae48a957b2f12eb6d4a7fb64eb62e268c8e59c"
+    ],
+    "Workbench/web/gallery.js": [
+      11769,
+      "b85a4a2d7b354b4ec1b313eed91511d0a25c7a027c21a1c831140aa696b70dc6"
+    ],
+    "Workbench/web/index.html": [
+      24125,
+      "e72a4a7a4d795fdb7932fe5b8ae505a6898fbbde4a5b5ad17faf916ee3c7efcf"
+    ],
+    "Workbench/web/lake.svg": [
+      138100,
+      "d56e9d6335999a933e00d37a380be544b981483bb81ee68a2033e8601a8a9eaf"
+    ],
+    "Workbench/web/logo.svg": [
+      709,
+      "0a509bee9cb0c2b19b4c2b68f974215e2a2e89bfa03e4d4c03a2869309148403"
+    ],
+    "Workbench/web/optimizer.js": [
+      13914,
+      "36995d3f828792647185fb8dbad8c708b67126e2d172f338b7fe045721770c9b"
+    ],
+    "Workbench/web/queue.css": [
+      3898,
+      "60329a7914d640d198816c39a479271492962495f64fc3b11b0486845cb50527"
+    ],
+    "Workbench/web/queue.js": [
+      12921,
+      "16ef5d0d53bc06183c89211be22c796db1191fd9fdb43ea65facebafb8916667"
+    ],
+    "Workbench/web/style.css": [
+      13733,
+      "2d5283c184a77cdbed27c49effcb9da910ef2fedb80fd3f041fd977dff05e5c6"
+    ],
+    "Workbench/web/workshop.css": [
+      9018,
+      "7dbfa291f3170b4c442ec5335419d8d5a16fa12ef838b730c5591c028ca25c37"
+    ],
+    "Workbench/web/workshop.html": [
+      5543,
+      "f5448a83030f118fb97613c871623de39ad3392738bf9f28d5f9c633423549f5"
+    ],
+    "Workbench/web/workshop.js": [
+      19247,
+      "5dfebcaa06cc59c26d77a55ca15435b4c1be59ee7c87657e167b2cbc4699a96f"
+    ],
+    "__main__.py": [
+      7615,
+      "45c33ed7867ab886e7900df48c7eee341317a221bfa9a57ccd8bda51b6e526c6"
+    ],
+    "launch.py": [
+      5460,
+      "2330b38945a048a8fe19fd1dbad7d8a0fbce0cf5a16b67d31f3ad76cd0c369a7"
+    ],
+    "runtime_list.py": [
+      1186,
+      "487fe287501a64e78d76c4bff6150f0ca6f2e2bd97064644e7a934160fc66b87"
+    ],
+    "verify.py": [
+      983,
+      "8cbd15acd818016f97c5087504534cafbf47d59023c1dc59935c21ea5f2f61c5"
+    ]
+  },
+  "python": {
+    "bytes": 105696,
+    "sha256": "ef8f51028ac5329641985112f8efb1c2d4c47c86b8011ddf7e6fae21e2b4e5a1"
+  },
+  "upstream": [
+    {
+      "bytes": 1970315900,
+      "id": "comfy",
+      "name": "ComfyUI_windows_portable_nvidia.7z",
+      "sha256": "ee186ed7678eba4ce4afde6c1d4c0ff8eff708043fa7bf926c2bdb28e7b59f1d",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.50.0/ComfyUI_windows_portable_nvidia.7z",
+      "version": "ComfyUI Windows NVIDIA v0.50.0"
+    },
+    {
+      "bytes": 74481402,
+      "id": "argos",
+      "name": "translate-zh_en-1_9.argosmodel",
+      "sha256": "62e7af5a3a48b530e47b7b3e5c78c2de79073ecd815750d2bf3ab35b4a67da2d",
+      "url": "https://argos-net.com/v1/translate-zh_en-1_9.argosmodel",
+      "version": "Argos zh_en 1.9"
+    },
+    {
+      "bytes": 24416126,
+      "id": "ct2",
+      "name": "ctranslate2-4.9.5-cp313-cp313-win_amd64.whl",
+      "sha256": "d0afb4e99871a7561d4ac2e8014b7641987f73a79c2c5a3455327f05ccf4ef42",
+      "url": "https://files.pythonhosted.org/packages/47/fd/f380317a25375cbf461efd4ca766c34c73a338547280858463779735da52/ctranslate2-4.9.5-cp313-cp313-win_amd64.whl",
+      "version": "CTranslate2 4.9.5"
+    },
+    {
+      "bytes": 1247987,
+      "id": "sp",
+      "name": "sentencepiece-0.2.2-cp313-cp313-win_amd64.whl",
+      "sha256": "74f0ee601047c0c12a783088b51be4e6214a62ecd9e02278c477433cd16e0ed9",
+      "url": "https://files.pythonhosted.org/packages/09/fa/d2d6369257fd2f0de616b1c7110b73fab409ef61b14f1b9e0010ed325914/sentencepiece-0.2.2-cp313-cp313-win_amd64.whl",
+      "version": "SentencePiece 0.2.2"
+    }
+  ],
+  "version": "1.3.0"
+}
