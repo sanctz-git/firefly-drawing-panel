@@ -180,7 +180,7 @@ class Store:
                 require(batch in batches or row['count'] == 1)
                 require(row['request_id'] not in batches)
             self.active, self.draft, self.library, self.used = active, draft, history, used
-            self.pending, self.failed, self.paused, self.batches = pending, failed, paused, batches
+            self.pending, self.failed, self.paused, self.batches = pending, failed, paused or bool(pending), batches
         except FileNotFoundError:
             pass  # v1.0.0 did not persist state.
         except (OSError, ValueError, KeyError, TypeError, Problem, RecursionError, OverflowError,

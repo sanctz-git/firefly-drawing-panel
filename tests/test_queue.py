@@ -239,6 +239,10 @@ class Queue(unittest.TestCase):
         self.assertEqual([r['ticket'] for r in rows if r['state']=='failed'], [first['ticket']])
         self.control('retry', first['ticket'], True)
         self.reload()
+        self.assertTrue(panel.store.paused)
+        panel.dispatch_once()
+        self.assertFalse(self.backend.posts)
+        self.control('resume')
         self.assertEqual(panel.store.head()['p'], first['p'])
 
     def test_random_seeds_distinct_even_on_collision_and_restored(self):

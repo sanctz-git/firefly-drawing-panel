@@ -193,6 +193,17 @@ class Release(unittest.TestCase):
         service.mode = ''
         service.polls = 2
         second, port = launch()
+        for _ in range(120):
+            state = call(port, 'state')
+            if state['history']:
+                break
+            time.sleep(.05)
+        self.assertEqual(len(state['history']), 1)
+        # An accepted job can be reconciled, but the next one needs a fresh opt-in.
+        time.sleep(1)
+        self.assertTrue(call(port, 'tasks', revision=state['revision'])['paused'])
+        self.assertEqual(len(service.posts), 1)
+        call(port, 'task', revision=state['revision'], action='resume', ticket='', confirm=False)
         for _ in range(180):
             state = call(port, 'state')
             if len(state['history']) == 2:

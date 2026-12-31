@@ -115,7 +115,7 @@
     $('pauseTasks').dataset.paused=String(data.paused);
     $('queueError').textContent=data.warning || '';
     const summary=[];
-    if(data.paused) summary.push(activeJob?'已暂停后续，当前任务继续':'已暂停，可先添加或调整任务');
+    if(data.paused) summary.push(activeJob?'已暂停后续，当前任务继续':'已暂停，核对待提交项后点「继续队列」');
     if(activeJob) summary.push(names[activeJob.state]);
     if(queue.length) summary.push('待提交 '+queue.length+' 张');
     if(failed) summary.push('失败 '+failed+' 张');
