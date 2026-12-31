@@ -24,12 +24,27 @@ PROTECTED = (r'<[^<>\r\n]+>|__[^_\r\n]+(?:_[^_\r\n]+)*__|'
              r'embedding:[^\s,，、。！？；:()\[\]{}<>]+')
 PARTS = re.compile(
     PROTECTED + r'|'
+    r'(?<![\d.])(?P<age>\d{1,3})[ \t]*周?[岁歲][ \t]*(?:的)?'
+    r'(?P<person>成年女性|成年男性|少女|女孩|女生|女性|女人|女子|女士|少年|男孩|男生|男性|男人|男子|男士)?|'
     r'(?P<text>' + HAN + r'+(?:[ \t]+' + HAN + r'+)*)|(?P<comma>[，、])|(?P<end>[。！？；])',
     re.IGNORECASE)
 
 
 def needs_translation(text):
-    return any(m['text'] for m in PARTS.finditer(text))
+    return any(m['text'] or m['age'] for m in PARTS.finditer(text))
+
+
+def age_phrase(match):
+    age = int(match['age'])
+    person = match['person']
+    if not person:
+        return f'aged {age}'
+    female = '女' in person
+    if age >= 18:
+        subject = 'adult woman' if female else 'adult man'
+    else:
+        subject = 'girl' if female else 'boy'
+    return f'{subject} aged {age}'
 
 
 def complete(base, python):
@@ -129,11 +144,9 @@ def translate(positive, negative, cancelled=None):
             raise Problem('每栏待翻译提示词最多 3000 字符，请检查输入。')
     segments = list(dict.fromkeys(m['text'] for field in inputs.values()
                                  for m in PARTS.finditer(field) if m['text']))
-    if not segments:
-        return inputs
     if len(segments) > 128 or any(len(s) > 192 for s in segments):
         raise Problem('每次最多翻译 128 个不同片段，每段最多 192 字符。请用逗号分段或精简提示词。')
-    words = infer(segments, cancelled)
+    words = infer(segments, cancelled) if segments else []
     if (not isinstance(words, list) or len(words) != len(segments) or
             any(not isinstance(w, str) or not re.search('[a-zA-Z0-9]', w) or CHINESE.search(w) or
                 '<unk>' in w or
@@ -147,15 +160,16 @@ def translate(positive, negative, cancelled=None):
         if match['comma'] or match['end']:
             mark = ',' if match['comma'] else {'。': '.', '！': '!', '？': '?', '；': ';'}[match[0]]
             return mark + (' ' if after and not after.isspace() else '')
-        if not match['text']:
+        if not match['text'] and not match['age']:
             return match[0]
-        result = translations[match[0]].strip()
+        result = age_phrase(match) if match['age'] else translations[match[0]].strip()
         # Do not insert machine-generated sentence stops before weights or commas.
         if result.endswith('.') and len(result) > 1:
             result = result[:-1]
-        if before.isascii() and before.isalnum():
+        if before.isalnum() and (before.isascii() or match['age']):
             result = ' ' + result
-        if after.isascii() and after.isalnum():
+        next_part = PARTS.match(match.string, match.end()) if after.isdigit() else None
+        if after.isalnum() and (match['age'] or after.isascii()) and not (next_part and next_part['age']):
             result += ' '
         return result
 
