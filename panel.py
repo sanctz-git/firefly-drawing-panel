@@ -24,7 +24,7 @@ import firefly_startup as startup
 from firefly_models import Problem, SIZES, SIZE_LIMITS, graph, inspect_models
 from firefly_state import Conflict, Store, identifier, output_file, checked
 
-VERSION = '1.2.1'
+VERSION = '1.2.2'
 HOST = '127.0.0.1'
 COMFY = firefly_paths.port()
 WEB = HERE / 'web'

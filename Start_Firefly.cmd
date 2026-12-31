@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Firefly Workbench 1.2.1
+title Firefly Workbench 1.2.2
 cd /d "%~dp0" || exit /b 1
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PYLAUNCHER_ALLOW_INSTALL="

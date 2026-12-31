@@ -5,6 +5,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 FILES = (
+    'docs/optimizer.png', 'docs/测试报告.md',
     'VERSION', 'LICENSE', 'README.md', 'CHANGELOG.md', '快速指南.txt', 'docs/preview.png', 'docs/快进发布清单.md',
     'Start_Firefly.cmd', 'Start_Image.cmd', 'firefly_workshop.py', 'tests/test_workshop.py',
     'web/workshop.html', 'web/workshop.js', 'web/workshop.css', 'panel.py', 'firefly_models.py', 'firefly_paths.py', 'firefly_startup.py', 'firefly_state.py',
