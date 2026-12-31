@@ -49,6 +49,13 @@ def main():
             assert b['2']['inputs']['text'].startswith('1girl, solo, adult woman aged 18')
             assert 'extra limbs' in b['3']['inputs']['text']
             assert not panel.store.pending
+            # Give the selector two real gallery pages backed by the same mock PNG.
+            store = panel.store
+            latest = store.library[0]
+            for i in range(11):
+                job, _ = store.begin(dict(latest['p'], seed=i), f'{i+1:032x}', store.revision, panel.COMFY,
+                                     keep_draft=True)
+                store.finish(job, file=latest['file'])
             from live_edit import sample
             png = Path(temp)/'landscape.png'
             sample()[0].save(png)
