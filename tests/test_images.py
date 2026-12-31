@@ -73,6 +73,19 @@ class Images(unittest.TestCase):
             images._restore(encoded, prev, 3, method)
             self.assertEqual(list(encoded), row)
 
+    def test_offline_gallery_requires_registered_png_and_local_root(self):
+        with self.assertRaises(Problem):
+            images.image(self.item, None, self.folder)
+        self.path.write_bytes(sample(True))
+        self.assertEqual(images.image(self.item, None, self.folder), sample(True))
+        self.assertNotIn(b'private-text', images.image(self.item, None, self.folder, True))
+        for bad in ('../other.png', 'wide_00042_.png:other', 'portrait_00042_.png'):
+            with self.assertRaises(Problem):
+                images.image(dict(self.item, file=bad), None, self.folder)
+        self.path.write_bytes(b'not png')
+        with self.assertRaises(Problem):
+            images.image(self.item, None, self.folder)
+
     def test_bad_paths_are_never_requested(self):
         for name in ('../wide_1.png', 'wide_1.png.exe', 'portrait_1.png', 'wide_1.png:stream',
                      'wide_1.png?type=input', 'wide_1.png\n', 'wide_1.PNG', 'wide_1.png/..', 1):

@@ -180,7 +180,15 @@ def image(item, fetch, folder, thumbnail=False):
     query = urlencode({'filename': name, 'subfolder': 'Firefly', 'type': 'output'})
     with _SLOTS:
         before = _inspect(folder, name) if folder else None
-        data = fetch('/view?' + query, png=True)
+        if fetch is None:
+            # Offline access uses the same ticket, filename and directory checks.
+            # No path or output root comes from the browser.
+            if not before or before[2] > _LIMIT:
+                raise Problem('无法定位本地作品，请确认输出目录或启动 ComfyUI。')
+            with (Path(folder) / name).open('rb') as stream:
+                data = stream.read(_LIMIT + 1)
+        else:
+            data = fetch('/view?' + query, png=True)
         if folder and _inspect(folder, name) != before:
             raise Problem('文件正在更改，请稍后重新打开。')
         try:
