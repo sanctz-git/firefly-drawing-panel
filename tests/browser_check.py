@@ -1,13 +1,15 @@
 """Optional headless Chrome test with Playwright and the isolated mock backend."""
 import io
 import os
-import zipfile
-from PIL import Image
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
+import zipfile
 from unittest.mock import patch
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT/'tests')]
@@ -53,6 +55,19 @@ def main():
             subprocess.run(['node', str(ROOT/'tests/editor_browser.cjs'), str(server.server_port), str(png)],
                            env=dict(os.environ, TMP=temp, TEMP=temp), timeout=90, check=True)
             assert not panel.store.pending and len(mock.posts) == 2
+            mock.mode = 'reject_once'
+            stop = threading.Event()
+            worker = threading.Thread(target=panel.dispatch, args=(stop,), daemon=True)
+            worker.start()
+            try:
+                subprocess.run(['node', str(ROOT/'tests/queue_browser.cjs'), str(server.server_port)],
+                               env=dict(os.environ, TMP=temp, TEMP=temp), timeout=90, check=True)
+                assert len(mock.posts) == 5
+                assert mock.posts[2]['prompt'] == mock.posts[3]['prompt']
+                assert not panel.store.pending and not panel.store.active
+            finally:
+                stop.set()
+                worker.join(timeout=10)
         finally:
             for service in (server, mock):
                 service.shutdown()

@@ -87,7 +87,9 @@ class Mock(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             s.posts.append(data)
             if s.mode=='missing_prompt':return self.answer({},404)
-            if s.mode=='reject':return self.answer({'error':{'message':'invalid graph'}},400)
+            if s.mode in ('reject','reject_once'):
+                if s.mode=='reject_once':s.mode=''
+                return self.answer({'error':{'message':'invalid graph'}},400)
             s.uid='mock-'+str(len(s.posts));s.polls=0
             if s.mode in ('lost','malformed','server_error','untracked'):
                 s.uid=data['prompt_id']
@@ -202,6 +204,22 @@ class Tests(unittest.TestCase):
                     self.assertEqual(status['state'],expected)
                     if expected=='waiting':self.assertEqual(status['position'],2)
                 self.assertEqual(self.call('/image/'+ticket['ticket']),(200,png(w,h,p=='chibi')))
+    def test_only_editor_admits_exact_same_origin_frames(self):
+        for route in ('/', '/editor.html', '/workshop.html', '/app.js'):
+            with self.subTest(route=route):
+                conn = http.client.HTTPConnection(HOST, self.front.server_port, timeout=5)
+                try:
+                    conn.request('GET', route)
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 200)
+                    ancestors = "'self'" if route == '/editor.html' else "'none'"
+                    self.assertIn('frame-ancestors '+ancestors+';', response.getheader('Content-Security-Policy'))
+                    response.read()
+                finally:
+                    conn.close()
+        self.assertEqual(self.call('/editor.html', **{'Sec-Fetch-Site': 'cross-site'})[0], 403)
+        self.assertEqual(self.call('/editor.html', Origin='http://127.0.0.1:1')[0], 403)
+
     def test_legacy(self):
         self.backend.legacy=True
         self.submit()
