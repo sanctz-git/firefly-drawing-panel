@@ -1,0 +1,674 @@
+[
+  {
+    "license": "PSF-2.0",
+    "metadata": "python_embeded/Lib/site-packages/aiohappyeyeballs-2.7.1.dist-info/METADATA",
+    "name": "aiohappyeyeballs",
+    "upstream_wheel_sha256": "9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472",
+    "version": "2.7.1"
+  },
+  {
+    "license": "Apache-2.0 AND MIT",
+    "metadata": "python_embeded/Lib/site-packages/aiohttp-3.14.5.dist-info/METADATA",
+    "name": "aiohttp",
+    "upstream_wheel_sha256": "d05e94cdfe0d15d0206f970722d2554780ce562787b21b218b275447f8751319",
+    "version": "3.14.5"
+  },
+  {
+    "license": "Apache 2.0",
+    "metadata": "python_embeded/Lib/site-packages/aiosignal-1.4.0.dist-info/METADATA",
+    "name": "aiosignal",
+    "upstream_wheel_sha256": "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e",
+    "version": "1.4.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/alembic-1.20.1.dist-info/METADATA",
+    "name": "alembic",
+    "upstream_wheel_sha256": "9970712cfb81ea26c8658d378aaa5b8f6ff9146e5bb111d70497c164016cf598",
+    "version": "1.20.1"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/annotated_doc-0.0.5.dist-info/METADATA",
+    "name": "annotated-doc",
+    "upstream_wheel_sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
+    "version": "0.0.5"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/annotated_types-0.8.0.dist-info/METADATA",
+    "name": "annotated-types",
+    "upstream_wheel_sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+    "version": "0.8.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/anyio-4.15.1.dist-info/METADATA",
+    "name": "anyio",
+    "upstream_wheel_sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101",
+    "version": "4.15.1"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/attrs-26.1.0.dist-info/METADATA",
+    "name": "attrs",
+    "upstream_wheel_sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309",
+    "version": "26.1.0"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/av-19.0.2.dist-info/METADATA",
+    "name": "av",
+    "upstream_wheel_sha256": "3ce5a1d7b916d13c16ac58f1756f0fee4af2d53f02bc1403e18550b50d375a22",
+    "version": "19.0.2"
+  },
+  {
+    "license": "CC0-1.0 OR Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/blake3-1.0.11.dist-info/METADATA",
+    "name": "blake3",
+    "upstream_wheel_sha256": "a7ff972740c02b3abc89048f27b90bc875412df04d7432d5e7ae64486ad43315",
+    "version": "1.0.11"
+  },
+  {
+    "license": "MPL-2.0",
+    "metadata": "python_embeded/Lib/site-packages/certifi-2026.10.23.dist-info/METADATA",
+    "name": "certifi",
+    "upstream_wheel_sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+    "version": "2026.10.23"
+  },
+  {
+    "license": "MIT-0",
+    "metadata": "python_embeded/Lib/site-packages/cffi-2.1.1.dist-info/METADATA",
+    "name": "cffi",
+    "upstream_wheel_sha256": "1aa5645c30469b09530c4ebca77ebf8f17618293c58f8549cb1a543a50236e7d",
+    "version": "2.1.1"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/charset_normalizer-3.5.2.dist-info/METADATA",
+    "name": "charset-normalizer",
+    "upstream_wheel_sha256": "78456a747de8dc58360ffa581f30a002baf5aa28cb262536545e91f113ed7639",
+    "version": "3.5.2"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/click-8.5.0.dist-info/METADATA",
+    "name": "click",
+    "upstream_wheel_sha256": "255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360",
+    "version": "8.5.0"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/colorama-0.4.6.dist-info/METADATA",
+    "name": "colorama",
+    "upstream_wheel_sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+    "version": "0.4.6"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/comfy_aimdo-0.6.2.dist-info/METADATA",
+    "name": "comfy-aimdo",
+    "upstream_wheel_sha256": null,
+    "version": "0.6.2"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/comfy_angle-0.1.1.dist-info/METADATA",
+    "name": "comfy-angle",
+    "upstream_wheel_sha256": null,
+    "version": "0.1.1"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/comfy_kitchen-0.2.45.dist-info/METADATA",
+    "name": "comfy-kitchen",
+    "upstream_wheel_sha256": null,
+    "version": "0.2.45"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/comfyui_frontend_package-1.62.3.dist-info/METADATA",
+    "name": "comfyui_frontend_package",
+    "upstream_wheel_sha256": null,
+    "version": "1.62.3"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/comfyui_workflow_templates-0.11.145.dist-info/METADATA",
+    "name": "comfyui_workflow_templates",
+    "upstream_wheel_sha256": null,
+    "version": "0.11.145"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/comfyui_workflow_templates_core-0.3.433.dist-info/METADATA",
+    "name": "comfyui-workflow-templates-core",
+    "upstream_wheel_sha256": null,
+    "version": "0.3.433"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/comfyui_workflow_templates_json-0.1.168.dist-info/METADATA",
+    "name": "comfyui-workflow-templates-json",
+    "upstream_wheel_sha256": null,
+    "version": "0.1.168"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/comfyui_workflow_templates_media_assets_03-0.1.20.dist-info/METADATA",
+    "name": "comfyui-workflow-templates-media-assets-03",
+    "upstream_wheel_sha256": null,
+    "version": "0.1.20"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/comfyui_workflow_templates_media_assets_04-0.1.2.dist-info/METADATA",
+    "name": "comfyui-workflow-templates-media-assets-04",
+    "upstream_wheel_sha256": null,
+    "version": "0.1.2"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/einops-0.8.2.dist-info/METADATA",
+    "name": "einops",
+    "upstream_wheel_sha256": "54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193",
+    "version": "0.8.2"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/filelock-4.2.4.dist-info/METADATA",
+    "name": "filelock",
+    "upstream_wheel_sha256": "301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e",
+    "version": "4.2.4"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/frozenlist-1.8.0.dist-info/METADATA",
+    "name": "frozenlist",
+    "upstream_wheel_sha256": "878be833caa6a3821caf85eb39c5ba92d28e85df26d57afb06b35b2efd937231",
+    "version": "1.8.0"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/fsspec-2026.9.0.dist-info/METADATA",
+    "name": "fsspec",
+    "upstream_wheel_sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+    "version": "2026.9.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/h11-0.16.0.dist-info/METADATA",
+    "name": "h11",
+    "upstream_wheel_sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+    "version": "0.16.0"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/hf_xet-1.7.0.dist-info/METADATA",
+    "name": "hf-xet",
+    "upstream_wheel_sha256": "2b7bb5727889b0f2436dbaaad8fc4c3e66b8240d992716989e0c086b4278b1bc",
+    "version": "1.7.0"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/httpcore2-2.16.0.dist-info/METADATA",
+    "name": "httpcore2",
+    "upstream_wheel_sha256": "5c4358319f2602d984ad93182c9fee5160f22e9da7babdda870a5e7c4e2dc34f",
+    "version": "2.16.0"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/httpx2-2.16.0.dist-info/METADATA",
+    "name": "httpx2",
+    "upstream_wheel_sha256": "fd2c5d7909e8d86fe92d53020c310ca0e4e431b838c207c5754b9bbf0308d49a",
+    "version": "2.16.0"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/huggingface_hub-2.3.0.dist-info/METADATA",
+    "name": "huggingface_hub",
+    "upstream_wheel_sha256": "5da369600233568a126eb5578754935b2add9446b42d9e2fc0927d56840ac1a5",
+    "version": "2.3.0"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/idna-3.20.dist-info/METADATA",
+    "name": "idna",
+    "upstream_wheel_sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+    "version": "3.20"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/jinja2-3.1.6.dist-info/METADATA",
+    "name": "Jinja2",
+    "upstream_wheel_sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+    "version": "3.1.6"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/kornia-0.9.0.dist-info/METADATA",
+    "name": "kornia",
+    "upstream_wheel_sha256": "7a1632fe004a305c94f2b979fc6ab4df26e01f925e74bdb9f8b8a03a1229caaf",
+    "version": "0.9.0"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/kornia_rs-0.2.0.dist-info/METADATA",
+    "name": "kornia_rs",
+    "upstream_wheel_sha256": "568dcbe7f4a352d73ed628383a085e772cd7576f6740eed0b75b15a815b19b73",
+    "version": "0.2.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/mako-1.4.3.dist-info/METADATA",
+    "name": "Mako",
+    "upstream_wheel_sha256": "723296007c870bfd6b3f0c3230dba7198096e5269297ebf5e4eff9e7ffa39d4f",
+    "version": "1.4.3"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/markdown_it_py-4.2.0.dist-info/METADATA",
+    "name": "markdown-it-py",
+    "upstream_wheel_sha256": "9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a",
+    "version": "4.2.0"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/markupsafe-3.0.4.dist-info/METADATA",
+    "name": "MarkupSafe",
+    "upstream_wheel_sha256": "1f1f9477e174582b0a1b583d60b66e1f2cf5d3fe12cee985e4aedf44766600e5",
+    "version": "3.0.4"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/mdurl-0.1.2.dist-info/METADATA",
+    "name": "mdurl",
+    "upstream_wheel_sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+    "version": "0.1.2"
+  },
+  {
+    "license": "BSD",
+    "metadata": "python_embeded/Lib/site-packages/mpmath-1.3.0.dist-info/METADATA",
+    "name": "mpmath",
+    "upstream_wheel_sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+    "version": "1.3.0"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/multidict-7.2.1.dist-info/METADATA",
+    "name": "multidict",
+    "upstream_wheel_sha256": "ce0f884408938fbd72e764031d0e23a8f5e438a7bf73641089c7a6465cb84456",
+    "version": "7.2.1"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/networkx-3.7.dist-info/METADATA",
+    "name": "networkx",
+    "upstream_wheel_sha256": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+    "version": "3.7"
+  },
+  {
+    "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+    "metadata": "python_embeded/Lib/site-packages/numpy-2.5.4.dist-info/METADATA",
+    "name": "numpy",
+    "upstream_wheel_sha256": "8b4d2fd2d34e5f8c9235ee787de5631a37a28402b15cb80814df973d2be54129",
+    "version": "2.5.4"
+  },
+  {
+    "license": "Apache-2.0 OR BSD-2-Clause",
+    "metadata": "python_embeded/Lib/site-packages/packaging-26.3.dist-info/METADATA",
+    "name": "packaging",
+    "upstream_wheel_sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
+    "version": "26.3"
+  },
+  {
+    "license": "MIT-CMU",
+    "metadata": "python_embeded/Lib/site-packages/pillow-13.0.0.dist-info/METADATA",
+    "name": "pillow",
+    "upstream_wheel_sha256": "9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42",
+    "version": "13.0.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/pip-26.3.1.dist-info/METADATA",
+    "name": "pip",
+    "upstream_wheel_sha256": null,
+    "version": "26.3.1"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/propcache-0.5.4.dist-info/METADATA",
+    "name": "propcache",
+    "upstream_wheel_sha256": "0c889f6fa84957bc7e8b4eab71fd16a0455068d5045e3aa40c733071d2b2fd77",
+    "version": "0.5.4"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/psutil-7.2.2.dist-info/METADATA",
+    "name": "psutil",
+    "upstream_wheel_sha256": "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988",
+    "version": "7.2.2"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/pycparser-3.12.dist-info/METADATA",
+    "name": "pycparser",
+    "upstream_wheel_sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+    "version": "3.12"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/pydantic-2.14.1.dist-info/METADATA",
+    "name": "pydantic",
+    "upstream_wheel_sha256": "9195d967ec791692a04438115466764fb8b9a27b31f14a760437694f40d6b454",
+    "version": "2.14.1"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/pydantic_core-2.50.1.dist-info/METADATA",
+    "name": "pydantic_core",
+    "upstream_wheel_sha256": "7816e98acc08119dc0f340ab167048ecc54126316330c1f0caf7c6756c88e28f",
+    "version": "2.50.1"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/pydantic_settings-2.16.1.dist-info/METADATA",
+    "name": "pydantic-settings",
+    "upstream_wheel_sha256": "30f5313340da4e8f1b440d1910b92a5bc3ccbb6b4ba70ec2b8395bc921f418f5",
+    "version": "2.16.1"
+  },
+  {
+    "license": "BSD-2-Clause",
+    "metadata": "python_embeded/Lib/site-packages/pygments-2.21.0.dist-info/METADATA",
+    "name": "Pygments",
+    "upstream_wheel_sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+    "version": "2.21.0"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/pyopengl-3.1.10.dist-info/METADATA",
+    "name": "PyOpenGL",
+    "upstream_wheel_sha256": "794a943daced39300879e4e47bd94525280685f42dbb5a998d336cfff151d74f",
+    "version": "3.1.10"
+  },
+  {
+    "license": "BSD-3-Clause",
+    "metadata": "python_embeded/Lib/site-packages/python_dotenv-1.2.4.dist-info/METADATA",
+    "name": "python-dotenv",
+    "upstream_wheel_sha256": "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc",
+    "version": "1.2.4"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/pyyaml-6.0.3.dist-info/METADATA",
+    "name": "PyYAML",
+    "upstream_wheel_sha256": "79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c",
+    "version": "6.0.3"
+  },
+  {
+    "license": "Apache-2.0 AND CNRI-Python",
+    "metadata": "python_embeded/Lib/site-packages/regex-2026.9.29.dist-info/METADATA",
+    "name": "regex",
+    "upstream_wheel_sha256": "61956f074ecd123f55adca68ee3eab46e6a07ad3f8e64e6db95dfacb444f55c4",
+    "version": "2026.9.29"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/requests-2.34.2.dist-info/METADATA",
+    "name": "requests",
+    "upstream_wheel_sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+    "version": "2.34.2"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/rich-15.0.0.dist-info/METADATA",
+    "name": "rich",
+    "upstream_wheel_sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+    "version": "15.0.0"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/safetensors-0.8.0.dist-info/METADATA",
+    "name": "safetensors",
+    "upstream_wheel_sha256": "096ec1a98435df7beb08853bb5aa9081a84f23d0adc67ed1a0a10550f608373f",
+    "version": "0.8.0"
+  },
+  {
+    "license": "Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.",
+    "metadata": "python_embeded/Lib/site-packages/scipy-1.18.1.dist-info/METADATA",
+    "name": "scipy",
+    "upstream_wheel_sha256": "559ed65f60c1af5a03f3912605a1b5114f522c7c32fb23c3376ae8f03219fe28",
+    "version": "1.18.1"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/sentencepiece-0.2.2.dist-info/METADATA",
+    "name": "sentencepiece",
+    "upstream_wheel_sha256": "74f0ee601047c0c12a783088b51be4e6214a62ecd9e02278c477433cd16e0ed9",
+    "version": "0.2.2"
+  },
+  {
+    "license": "LGPLv3",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/autocommand-2.2.2.dist-info/METADATA",
+    "name": "autocommand",
+    "upstream_wheel_sha256": null,
+    "version": "2.2.2"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/backports.tarfile-1.2.0.dist-info/METADATA",
+    "name": "backports.tarfile",
+    "upstream_wheel_sha256": null,
+    "version": "1.2.0"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/importlib_metadata-8.7.1.dist-info/METADATA",
+    "name": "importlib_metadata",
+    "upstream_wheel_sha256": null,
+    "version": "8.7.1"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/jaraco.text-4.0.0.dist-info/METADATA",
+    "name": "jaraco.text",
+    "upstream_wheel_sha256": null,
+    "version": "4.0.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/jaraco_context-6.1.0.dist-info/METADATA",
+    "name": "jaraco.context",
+    "upstream_wheel_sha256": null,
+    "version": "6.1.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/jaraco_functools-4.4.0.dist-info/METADATA",
+    "name": "jaraco.functools",
+    "upstream_wheel_sha256": null,
+    "version": "4.4.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/more_itertools-10.8.0.dist-info/METADATA",
+    "name": "more-itertools",
+    "upstream_wheel_sha256": null,
+    "version": "10.8.0"
+  },
+  {
+    "license": "Apache-2.0 OR BSD-2-Clause",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/packaging-26.3.dist-info/METADATA",
+    "name": "packaging",
+    "upstream_wheel_sha256": null,
+    "version": "26.3"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/platformdirs-4.4.0.dist-info/METADATA",
+    "name": "platformdirs",
+    "upstream_wheel_sha256": null,
+    "version": "4.4.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/tomli-2.4.0.dist-info/METADATA",
+    "name": "tomli",
+    "upstream_wheel_sha256": null,
+    "version": "2.4.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/wheel-0.46.3.dist-info/METADATA",
+    "name": "wheel",
+    "upstream_wheel_sha256": null,
+    "version": "0.46.3"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools/_vendor/zipp-3.23.0.dist-info/METADATA",
+    "name": "zipp",
+    "upstream_wheel_sha256": null,
+    "version": "3.23.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/setuptools-84.2.1.dist-info/METADATA",
+    "name": "setuptools",
+    "upstream_wheel_sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+    "version": "84.2.1"
+  },
+  {
+    "license": "ISC License",
+    "metadata": "python_embeded/Lib/site-packages/shellingham-1.5.4.dist-info/METADATA",
+    "name": "shellingham",
+    "upstream_wheel_sha256": "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
+    "version": "1.5.4"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/simpleeval-1.0.8.dist-info/METADATA",
+    "name": "simpleeval",
+    "upstream_wheel_sha256": "c9c4ff42879ebf0c05f6562cb81031869948916be343bcc950b81fcc081fe9ce",
+    "version": "1.0.8"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/spandrel-0.4.2.dist-info/METADATA",
+    "name": "spandrel",
+    "upstream_wheel_sha256": "6c93e3ecbeb0e548fd2df45a605472b34c1614287c56b51bb33cdef7ae5235b5",
+    "version": "0.4.2"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/sqlalchemy-2.1.6.dist-info/METADATA",
+    "name": "SQLAlchemy",
+    "upstream_wheel_sha256": "b9f0b92b4a88b630f1e67df816b43cb017bb583479917dd100541d4f490a9517",
+    "version": "2.1.6"
+  },
+  {
+    "license": "BSD",
+    "metadata": "python_embeded/Lib/site-packages/sympy-1.14.0.dist-info/METADATA",
+    "name": "sympy",
+    "upstream_wheel_sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+    "version": "1.14.0"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/tokenizers-0.23.3.dist-info/METADATA",
+    "name": "tokenizers",
+    "upstream_wheel_sha256": "1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3",
+    "version": "0.23.3"
+  },
+  {
+    "license": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND MIT",
+    "metadata": "python_embeded/Lib/site-packages/torch-2.14.1+cu130.dist-info/METADATA",
+    "name": "torch",
+    "upstream_wheel_sha256": "f064c797bb497daf2b2b5e32b6d794abef087e3f24e758e6c6f8010bd2698319",
+    "version": "2.14.1+cu130"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/torchaudio-2.11.0+cu130.dist-info/METADATA",
+    "name": "torchaudio",
+    "upstream_wheel_sha256": "ce09a7b144b7982b46c8fe399cf5f91d43dda571e9d6ddba67e928567551f614",
+    "version": "2.11.0+cu130"
+  },
+  {
+    "license": "see notices",
+    "metadata": "python_embeded/Lib/site-packages/torchsde-0.2.6.dist-info/METADATA",
+    "name": "torchsde",
+    "upstream_wheel_sha256": "19bf7ff02eec7e8e46ba1cdb4aa0f9db1c51d492524a16975234b467f7fc463b",
+    "version": "0.2.6"
+  },
+  {
+    "license": "BSD",
+    "metadata": "python_embeded/Lib/site-packages/torchvision-0.29.1+cu130.dist-info/METADATA",
+    "name": "torchvision",
+    "upstream_wheel_sha256": "8c3f9aea88ab9d28be63d8bc09103d49dccfae26965d8a94c99522417b8c8db1",
+    "version": "0.29.1+cu130"
+  },
+  {
+    "license": "MPL-2.0 AND MIT",
+    "metadata": "python_embeded/Lib/site-packages/tqdm-4.70.1.dist-info/METADATA",
+    "name": "tqdm",
+    "upstream_wheel_sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+    "version": "4.70.1"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/trampoline-0.1.2.dist-info/METADATA",
+    "name": "trampoline",
+    "upstream_wheel_sha256": "36cc9a4ff9811843d177fc0e0740efbd7da39eadfe6e50c9e2937cbc06d899d9",
+    "version": "0.1.2"
+  },
+  {
+    "license": "Apache 2.0 License",
+    "metadata": "python_embeded/Lib/site-packages/transformers-5.21.0.dist-info/METADATA",
+    "name": "transformers",
+    "upstream_wheel_sha256": "8803a8712932aa3441c1e8bb340e66d5e3eca079fe65d9b717ede2f3ead01c79",
+    "version": "5.21.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/truststore-0.10.5.dist-info/METADATA",
+    "name": "truststore",
+    "upstream_wheel_sha256": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
+    "version": "0.10.5"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/typer-0.27.3.dist-info/METADATA",
+    "name": "typer",
+    "upstream_wheel_sha256": "e50022f28b82a86313e54501317a1db64bf8f8d036ff8cfe5ca7e47675454aff",
+    "version": "0.27.3"
+  },
+  {
+    "license": "PSF-2.0",
+    "metadata": "python_embeded/Lib/site-packages/typing_extensions-4.16.0.dist-info/METADATA",
+    "name": "typing_extensions",
+    "upstream_wheel_sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "version": "4.16.0"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/typing_inspection-0.4.4.dist-info/METADATA",
+    "name": "typing-inspection",
+    "upstream_wheel_sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+    "version": "0.4.4"
+  },
+  {
+    "license": "MIT",
+    "metadata": "python_embeded/Lib/site-packages/urllib3-2.8.0.dist-info/METADATA",
+    "name": "urllib3",
+    "upstream_wheel_sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+    "version": "2.8.0"
+  },
+  {
+    "license": "Apache-2.0",
+    "metadata": "python_embeded/Lib/site-packages/yarl-1.25.1.dist-info/METADATA",
+    "name": "yarl",
+    "upstream_wheel_sha256": "1f51020b2eb8a003c84925638ec63c21a750a4bddd3a22ec8eac6a742dadf1b9",
+    "version": "1.25.1"
+  }
+]
