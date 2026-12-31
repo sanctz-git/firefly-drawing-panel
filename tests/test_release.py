@@ -44,16 +44,16 @@ class Release(unittest.TestCase):
         for name in ('.firefly-data/state.json', '.firefly-local.json', '.env',
                      '.firefly-data/launcher.log', '.firefly-data/comfy-8188.pid', '.firefly-data/panel.lock',
                      '.firefly-translation/reuse-1.1.1', '.firefly-translation/zh_en/model/model.bin', '.firefly-translation/venv/python.exe',
-                     '.firefly-check/test.png', '.firefly-data/state.tmp', '.firefly-data/tasks.log',
+                     '.firefly-work-private/Firefly-Grid.zip', '.firefly-check/test.png', '.firefly-data/state.tmp', '.firefly-data/tasks.log',
                      '.git/config', 'output/Firefly/wide_00001_.png', 'web/debug.log'):
             path = self.folder / name
             path.parent.mkdir(exist_ok=True, parents=True)
             path.write_bytes(b'private-local-test')
         destination = package_release.build(self.folder)
-        self.assertEqual(destination.name, f'FireflyDrawingPanel-{panel.VERSION}.zip')
+        self.assertEqual(destination.name, f'FireflyWorkbench-{panel.VERSION}.zip')
         with zipfile.ZipFile(destination) as archive:
             self.assertIsNone(archive.testzip())
-            self.assertEqual(archive.namelist(), ['FireflyDrawingPanel/' + name for name in package_release.FILES])
+            self.assertEqual(archive.namelist(), ['FireflyWorkbench/' + name for name in package_release.FILES])
             for name in archive.namelist():
                 data = archive.read(name)
                 if not name.endswith('test_release.py'):
@@ -67,14 +67,18 @@ class Release(unittest.TestCase):
     def test_version_and_ui_wiring(self):
         version = (ROOT / 'VERSION').read_text().strip()
         self.assertEqual(version, panel.VERSION)
-        for name in ('README.md', 'CHANGELOG.md', '快速指南.txt', 'web/index.html', 'Start_Firefly.cmd', 'Install_Translation.cmd'):
+        for name in ('README.md', 'CHANGELOG.md', '快速指南.txt', 'web/index.html', 'Start_Image.cmd', 'Start_Firefly.cmd', 'Install_Translation.cmd'):
             self.assertIn(version, (ROOT / name).read_text(encoding='utf-8'))
         elements = Elements()
         elements.feed((ROOT / 'web/index.html').read_text(encoding='utf-8'))
         self.assertEqual(len(set(elements.ids)), len(elements.ids))
-        script = '\n'.join((ROOT / ('web/'+module+'.js')).read_text(encoding='utf-8') for module in ('app','queue','gallery'))
+        script = '\n'.join((ROOT / ('web/'+module+'.js')).read_text(encoding='utf-8') for module in ('app','queue','gallery','workshop'))
         self.assertFalse(set(re.findall(r"\$\('([^']+)'\)", script)) - set(elements.ids))
         self.assertNotIn('localStorage', script)
+        workshop = Elements()
+        workshop.feed((ROOT / 'web/workshop.html').read_text(encoding='utf8'))
+        self.assertEqual(len(set(workshop.ids)), len(workshop.ids))
+        self.assertFalse(set(re.findall(r'\$\("#([A-Za-z]+)"\)', script)) - set(workshop.ids))
         for route in ('generate', 'status', 'state', 'privacy', 'draft', 'forget', 'translate', 'tasks', 'enqueue', 'task', 'gallery', 'art'):
             self.assertIn("'" + route + "'", script)
 
@@ -216,7 +220,13 @@ class Release(unittest.TestCase):
         stop(second)
         self.assertFalse(panel.Store(data).pending)
 
+    def test_image_entry_never_launches_comfy(self):
+        self.isolated_entry(True)
+
     def test_isolated_entry(self):
+        self.isolated_entry(False)
+
+    def isolated_entry(self, images):
         # Run the real startup code with a one-request server and a watchdog.
         # The ZIP stays unchanged. Only this temporary test copy gets a wrapper.
         entry = self.folder / 'panel.py'
@@ -231,15 +241,20 @@ class Release(unittest.TestCase):
             'guard = threading.Timer(20, os._exit, [2])\n'
             'guard.daemon = True\n'
             'guard.start()\n'
+            'def forbidden(*a): raise AssertionError("No GPU service for image processing")\n'
+            'app.startup.ensure = forbidden\n'
+            'assert not ("--images" in sys.argv and "--start-comfy" in sys.argv)\n'
             'app.main()\n', encoding='utf-8')
-        cmd = (['cmd.exe', '/d', '/c', 'Start_Firefly.cmd'] if os.name == 'nt' else
-               [sys.executable, '-I', '-B', '-S', 'panel.py'])
+        launcher = 'Start_Image.cmd' if images else 'Start_Firefly.cmd'
+        cmd = (['cmd.exe', '/d', '/c', launcher] if os.name == 'nt' else
+               [sys.executable, '-I', '-B', '-S', 'panel.py'] + (['--images'] if images else []))
         env = dict(os.environ, FIREFLY_NO_BROWSER='1', FIREFLY_PYTHON=sys.executable)
         with subprocess.Popen(cmd, cwd=self.folder, env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT) as process:
             banner = process.stdout.readline()
             match = re.search(rb'http://127\.0\.0\.1:(\d+)/', banner)
             self.assertIsNotNone(match, banner)
+            self.assertEqual(b'#images' in banner, images)
             port = int(match[1])
             conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
             try:
