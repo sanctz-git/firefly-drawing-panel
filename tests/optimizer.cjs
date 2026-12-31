@@ -20,6 +20,13 @@ test('不把镜头、种子或不明数字解释为人数',()=>{
   assert.doesNotMatch(edit('两个人，18岁女性').positive,/solo|1girl/);
   assert.doesNotMatch(edit('无人，山湖').positive,/woman|girl|solo/);
 });
+test('单人误译提供年龄草稿，真实数量和已有标签不重写',()=>{
+  assert.match(edit("There's only one person, 18 Girls of age").positive,/^1girl, solo, adult woman aged 18$/);
+  assert.equal(edit('18 girls').positive,'18 girls');
+  assert.equal(edit('18 Girls of age').positive,'18 Girls of age');
+  assert.equal(edit('1girl, solo, adult woman').positive.match(/1girl/g).length,1);
+  assert.match(warnings('单人','不要多人'),/双重否定/);
+});
 test('保留资源、权重、换行、未知专名和分段顺序',()=>{
   const text='<lora:星火,18岁少女:0.6>, __随机_猫__, embedding:湖.pt, ((a,b):1.2), [光:水:0.5], 未知蓝莲';
   assert.equal(edit(text).positive,text);

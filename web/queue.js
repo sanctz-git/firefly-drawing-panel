@@ -16,14 +16,18 @@
     const n=count(), full=pending+n>32;
     $('pauseTasks').disabled=disabled;
     $('taskConfirm').disabled=disabled;
-    $('enqueue').disabled=disabled || checking || full || !valid(n) ||
+    const singleOnly=$('compare').checked || $('quick').checked;
+    if(singleOnly) $('batchCount').value='1';
+    $('batchCount').disabled=singleOnly;
+    $('enqueue').disabled=disabled || singleOnly || checking || full || !valid(n) ||
       !!(issue() || sizeProblem() || translationProblem());
     $('taskList').querySelectorAll('button').forEach(btn=>{
       btn.disabled=disabled || btn.dataset.edge==='true';
     });
     const hint=$('batchHint');
     hint.classList.toggle('caution',full || !valid(n));
-    if(!valid(n)) hint.textContent='每批可添加 1 至 8 张。';
+    if(singleOnly) hint.textContent='预览和对比仅支持单张。退出这两种模式后可加入队列。';
+    else if(!valid(n)) hint.textContent='每批可添加 1 至 8 张。';
     else if(full) hint.textContent='队列最多容纳 32 张，当前还可添加 '+(32-pending)+' 张。';
     else hint.textContent=($('auto').checked?'每张随机种子。':n===1?'使用当前种子。':'从当前种子逐张加 1。')+
       (snapshot?.paused?'队列已暂停，可继续添加。':'逐张生成，换提示词后可再加一批。');
@@ -210,10 +214,10 @@
     const same=unanswered && unanswered.count===n && JSON.stringify(unanswered.p)===JSON.stringify(p);
     const request_id=same?unanswered.request_id:
       Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-    const confirm=risky(p,n);
+    const confirm=n>1 || risky(p,n);
     const submit=()=>send('enqueue',{request_id,p,count:n,confirm});
-    if(confirm) dialog('确认高分辨率批次',n+' 张 · '+p.width+' × '+p.height+
-      '。将逐张生成，单张可能占用较多显存。显存紧张时建议先选择省显存档。',[],'确认加入',submit);
+    if(confirm) dialog('确认加入队列？',n+' 张 · '+p.width+' × '+p.height+' · 每张 '+p.steps+' 步。将逐张生成。'+
+      (risky(p,n)?'分辨率较高，显存紧张时建议先选择省显存档。':''),[],'确认加入',submit);
     else submit();
   }
 

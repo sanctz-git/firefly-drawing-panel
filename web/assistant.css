@@ -1,0 +1,43 @@
+/* Compact advice in the form, a separate draft on a larger editing surface. */
+#optimize{font-size:13px;padding:5px 9px;border-color:#34645e;background:#123538}
+.assistLine{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:13px}
+.assistLine select{flex:1;min-width:115px;margin:0;height:34px;font-size:13px}
+#assistStatus,#applyHint{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#promptIssues{padding-left:19px;font-size:13px;color:#ffd096;line-height:1.6}
+#promptIssues:empty,#modeNote:empty,#draftIssues:empty{display:none}
+.advice{margin:12px 0;padding:11px 13px;background:#102d33;border:1px solid #255052;border-radius:12px}
+#recommendation{margin:7px 0 3px;color:var(--mint);font-size:13px}
+#useModel{max-width:100%;padding:6px 0 0;overflow-wrap:anywhere;text-align:left}
+.modes{margin:12px 0;gap:8px 22px}
+.modes label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.modes input{margin:0;accent-color:var(--mint)}
+#modeNote{margin:-3px 0 10px;line-height:1.6}
+#editor{width:min(94vw,810px);max-height:92dvh;padding:19px 22px 0;overscroll-behavior:contain}
+#editor h3{font-size:14px;letter-spacing:0;margin:4px 0 8px;color:var(--mint)}
+#editor p{margin:8px 0 13px;line-height:1.6}
+#editor button:not(.close){font-size:13px;padding:7px 11px}
+#editor label{display:block;min-width:0;font-size:13px;color:#bdd0d7}
+#editor textarea{margin:4px 0 8px;min-height:56px;height:83px;color:var(--white);font-size:14px}
+#tagFields textarea{height:56px;padding:6px 9px}
+.editorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+#tagFields{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px;margin-bottom:5px}
+#beforeText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:230px;overflow:auto}
+#editor .editorFooter{background:#0d1d27;position:sticky;bottom:0;padding:11px 0;border-top:1px solid var(--edge);justify-content:flex-end}
+#applyHint{flex:auto}
+#editor #draftIssues{color:#ffd096;font-size:13px}
+#applyPrompt{background:#163c3a;border-color:#397b71}
+@media(max-width:650px){
+  #editor{padding:13px 13px 0}
+  #tagFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .editorGrid{grid-template-columns:minmax(0,1fr)}
+  #editor .assistLine{gap:6px}
+  #applyHint{flex-basis:100%}
+  #beforeText{max-height:125px}
+}
+@media(max-width:400px){
+  #optimize{padding:5px 7px}
+  #optimize svg{display:none}
+  #safeSample{flex-basis:100%}
+  .advice{padding:9px}
+  .advice .assistLine{gap:5px}
+}

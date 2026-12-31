@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const samples = {
-  portrait:['portrait','masterpiece, best quality, anime illustration, 1girl, solo, silver hair, teal eyes, white dress, holding a lantern, fireflies, forest at night','银发少女手提灯笼，站在萤火虫飞舞的夜林中'],
+  portrait:['portrait','anime illustration, 1girl, solo, adult woman, silver hair, teal eyes, white dress, holding a lantern, fireflies, forest at night','银发成年女性手提灯笼，站在萤火虫飞舞的夜林中'],
   wide:['wide','masterpiece, best quality, anime scenery, no humans, mountain lake, pine forest, full moon, aurora, fireflies, reflections, panoramic view','极光下的山湖、松林和月亮倒影'],
   chibi:['square','masterpiece, best quality, chibi, cute white kitten, green scarf, sitting, full body, centered, simple background, white background','系着绿围巾的白猫，全身居中，纯色背景便于抠图']
 };
@@ -68,6 +68,7 @@ function available(){
   $('modelHint').textContent=health && !stale && note?note:modelHint;
   $('modelHint').classList.toggle('attention',!!health && !stale && !!note);
   $('cutRow').hidden=preset!=='chibi';
+  window.assistant?.refresh();
 }
 
 function fillModels(p={}){
@@ -129,6 +130,7 @@ function random(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 function update(){
   $('seed').disabled=$('auto').checked;
   $('info').textContent=$('steps').value+' 步 · CFG '+$('cfg').value+' · '+($('auto').checked?'随机种子':'固定种子');
+  window.assistant?.refresh();
   if(!selected){
     $('dimensions').textContent=sizeProblem()?'':dims().join(' × ');
     $('filename').textContent=$('checkpoint').value||'等待选择模型';
@@ -273,7 +275,7 @@ async function translateSource(source){
   }
 }
 
-function words(){return $('pos').value.split(',').map(x=>x.trim()).filter(Boolean);}
+function words(){return Optimizer.split($('pos').value);}
 function sync(restore){
   for(const [button,tag] of tags) button.setAttribute('aria-pressed',words().includes(tag));
   $('explain').textContent=($('pos').value===samples[preset][1]?'示例 · '+samples[preset][2]+'。':'')+'可用中文或英文描述，英文逗号分隔关键词。';
@@ -290,6 +292,7 @@ function select(p,force=false){
   sync(); available();
 }
 function reset(){
+  window.assistant?.clear();
   $('translate').checked=true;
   $('width').value=$('height').value=1024;
   $('neg').value='worst quality, low quality, blurry, bad anatomy, extra fingers, watermark, signature, text';
@@ -320,6 +323,7 @@ function values(){
 }
 
 function restore(p,reuse=false){
+  window.assistant?.clear();
   select(p.preset);
   $('pos').value=p.positive;
   $('neg').value=p.negative;
@@ -385,6 +389,7 @@ function flush(){
 }
 
 function clearWorkspace(){
+  window.assistant?.clear();
   ++recentSeq;
   queued=false;
   artVersion=null;
@@ -717,6 +722,8 @@ async function generate(){
   if($('run').disabled || busy || queued || !validateForm()) return;
   if($('auto').checked) $('seed').value=random();
   const p=values();
+  const quick=$('quick').checked;
+  window.assistant.prepare(p);
   const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const start=Date.now()/1000;
   busy=true;
@@ -725,7 +732,7 @@ async function generate(){
   await flush();
   if(stale) return finish('请刷新页面');
   try{
-    const result=await request('generate',{p,request_id,revision},40000);
+    const result=await request('generate',{p,request_id,revision,quick},40000);
     if(stale) return;
     if(result.warning) warning(result);
     return monitor({p,ticket:result.ticket,start});

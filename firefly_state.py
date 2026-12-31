@@ -276,7 +276,7 @@ class Store:
         self.commit(active=job, position=None, connection='', **changes)
         return job
 
-    def begin(self, p, request_id, revision, port):
+    def begin(self, p, request_id, revision, port, keep_draft=False):
         with self.lock:
             self.current(revision)
             if not token(request_id):
@@ -292,7 +292,8 @@ class Store:
                 raise Conflict('已有绘图任务，请使用加入队列。')
             ticket = secrets.token_hex(16)
             row = dict(p=deepcopy(p), request_id=request_id, port=port, ticket=ticket, batch=ticket, index=1, count=1)
-            return self.activate(row, used=self.used + [request_id], draft=p if self.enabled else None), True
+            draft = self.draft if keep_draft else p
+            return self.activate(row, used=self.used + [request_id], draft=draft if self.enabled else None), True
 
     def enqueue(self, revision, request_id, p, count, confirm, port):
         with self.lock:
@@ -310,8 +311,8 @@ class Store:
             if len(self.pending) + bool(self.active) + count > 32:
                 raise Problem('等待与生成中合计最多 32 张，请等待部分任务完成。')
             pixels = p['width'] * p['height']
-            if (pixels > HIGH_PIXELS or pixels * count > 12_582_912) and not confirm:
-                raise Problem('本批分辨率或总像素较高，请确认显存和耗时提醒。')
+            if (pixels > HIGH_PIXELS or pixels * count * max(28, p['steps']) > 12_582_912 * 28) and not confirm:
+                raise Problem('本批分辨率或总采样量较高，请确认显存和耗时提醒。')
             items = []
             seeds = set()
             for n in range(count):

@@ -33,7 +33,8 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js',
           '/style.css': ('style.css', 'text/css; charset=utf-8'), '/lake.svg': ('lake.svg', 'image/svg+xml'),
           '/logo.svg': ('logo.svg', 'image/svg+xml')}
 STATIC['/workshop.html'] = ('workshop.html', 'text/html; charset=utf-8')
-for module in ('gallery', 'queue', 'workshop'):
+STATIC['/optimizer.js'] = ('optimizer.js', 'text/javascript; charset=utf-8')
+for module in ('gallery', 'queue', 'workshop', 'assistant'):
     for suffix, mime in (('js', 'text/javascript'), ('css', 'text/css')):
         filename = f'{module}.{suffix}'
         STATIC['/' + filename] = (filename, mime + '; charset=utf-8')
@@ -144,9 +145,11 @@ def health():
     return info
 
 
-def submit(p, request_id, revision):
+def submit(p, request_id, revision, quick=False):
     args = checked(p)
-    job, created = store.begin(p, request_id, revision, COMFY)
+    if type(quick) is not bool or (quick and (p['width'] * p['height'] > 500_000 or p['steps'] > 16)):
+        raise Problem('快速预览限单张、50 万像素和 16 步。')
+    job, created = store.begin(p, request_id, revision, COMFY, keep_draft=quick)
     ticket = {'ticket': job['ticket']}
     if not created:
         return ticket
@@ -457,7 +460,7 @@ class Panel(BaseHTTPRequestHandler):
                                                     else {'revision', 'action', 'ticket', 'value'}):
                 return self.reply(store.art(**data))
             if self.path == '/generate':
-                if set(data) != {'p', 'request_id', 'revision'}:
+                if set(data) not in ({'p', 'request_id', 'revision'}, {'p', 'request_id', 'revision', 'quick'}):
                     raise Problem('绘图请求不完整，请刷新面板。')
                 return self.reply(self.job_reply(submit(**data)))
             if self.path == '/status' and set(data) == {'ticket'}:

@@ -3,7 +3,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>萤火工作台 1.2.1 · Firefly Workbench</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/queue.css"><link rel="stylesheet" href="/gallery.css">
 <script src="/app.js" defer></script><script src="/gallery.js" defer></script><script src="/queue.js" defer></script>
-<script src="/workshop.js" defer></script>
+<link rel="stylesheet" href="/assistant.css">
+<script src="/workshop.js" defer></script><script src="/optimizer.js" defer></script><script src="/assistant.js" defer></script>
 </head><body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 13Q10 13 10 22Q11 13 18 13Q11 12 10 3ZM19 2V8M16 5H22"/></symbol>
@@ -42,7 +43,7 @@
 <label id="cutRow" hidden>抠图模型<select id="background"><option value="">等待读取模型…</option></select></label>
 <p class="sub" id="modelHint">请选择自带 CLIP 和 VAE 的完整模型，如 SDXL。实际兼容性需出图确认。</p>
 </div>
-<div class="row"><h2><b>02</b>描述画面</h2><button class="text accent" id="example">填入示例</button></div>
+<div class="row"><h2><b>02</b>描述画面</h2><button class="text" id="example">填入示例</button><button id="optimize" class="accent"><svg><use href="#spark"/></svg>智能优化</button></div>
 <textarea id="pos" aria-label="正向提示词" maxlength="3000" spellcheck="false" placeholder="用中文描述画面，或输入英文提示词…"></textarea>
 <p class="sub" id="explain"></p>
 <div class="chips" id="styles">风格</div><div class="chips" id="composition">构图</div>
@@ -61,7 +62,16 @@
 <p class="sub" id="englishNote"></p>
 </div>
 </section>
+<div class="assistLine"><button class="text accent" id="undoPrompt" hidden>撤销优化</button><span id="assistStatus" role="status"></span></div>
+<ul id="promptIssues" role="status"></ul>
 <div class="row"><h2><b>03</b>画布与参数</h2><span id="format">PNG · 逐张输出</span></div>
+<div class="advice">
+<div class="assistLine"><label for="targetStyle">目标风格</label><select id="targetStyle">
+<option value="">按原文判断</option><option value="anime">二次元</option><option value="photo">写实</option><option value="semi">半写实</option>
+</select><button class="text accent" id="useSettings">套用参数</button></div>
+<p id="recommendation"></p><p class="sub" id="rationale"></p>
+<button class="text accent" id="useModel" hidden></button>
+</div>
 <div class="grid">
 <label>画面比例<select id="ratio"><option value="portrait">2 : 3　竖版</option><option value="wide">16 : 10　宽屏</option><option value="square">1 : 1　方形</option><option value="tall">10 : 16　竖屏</option><option value="landscape">3 : 2　横版</option>
 <option value="hd">16 : 9　横屏</option><option value="phone">9 : 16　手机</option>
@@ -82,12 +92,14 @@
 <div class="grid"><label>步数（1–50）<input id="steps" type="number" min="1" max="50" value="28"></label><label>CFG（1–12）<input id="cfg" type="number" step="0.1" min="1" max="12" value="5.5"></label></div>
 <div class="row seed"><label for="seed">种子</label><input id="seed" type="number" min="0" max="4294967295" value="0"><button id="random" title="随机一个种子并固定"><svg><use href="#dice"/></svg>随机</button><label><input id="auto" type="checkbox" checked>每次随机</label></div>
 <p class="sub">步数越多越慢，CFG 越高越强调提示词。固定种子便于对比。</p></details>
+<div class="assistLine modes"><label><input type="checkbox" id="compare">固定种子对比</label><label><input type="checkbox" id="quick">快速预览</label></div>
+<p id="modeNote" class="sub" role="status"></p>
 <button id="run" disabled><svg><use href="#spark"/></svg><span>开始绘图</span></button>
 <div id="batchTools">
   <div class="batchControls">
     <label for="batchCount">批量绘图</label>
     <select id="batchCount" aria-describedby="batchHint">
-      <option value="1">1 张</option><option value="2" selected>2 张</option><option value="3">3 张</option><option value="4">4 张</option>
+      <option value="1" selected>1 张</option><option value="2">2 张</option><option value="3">3 张</option><option value="4">4 张</option>
       <option value="5">5 张</option><option value="6">6 张</option><option value="7">7 张</option><option value="8">8 张</option>
     </select>
     <button id="enqueue" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h8M4 18h8M18 13v8m-4-4h8"/></svg>加入队列</button>
@@ -233,7 +245,26 @@
 <p id="notes"></p><p id="translationDiag"></p>
 <p>若服务离线，请再次双击 Start_Firefly.cmd。路径或端口有变动，可按 README 在面板目录配置 <code>.firefly-local.json</code> 后重启面板。</p>
 <button id="retry" class="accent"><svg><use href="#reset"/></svg>重新检查</button></dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+<div class="row"><h2 id="editorTitle"><svg><use href="#spark"/></svg>智能优化 · 离线草稿</h2><button class="close" aria-label="关闭优化器">×</button></div>
+<p class="sub" id="editorModel"></p>
+<div class="assistLine"><select id="safeSample" aria-label="安全示例"><option value="0">湖边人像 · 写实</option><option value="1">逆光插画 · 二次元</option><option value="2">日落山湖 · 半写实</option></select>
+<button id="loadSample">试用示例</button><button id="copySample">复制示例</button></div>
+<p id="sampleText" class="sub"></p>
+<div class="editorGrid" id="tagFields"></div>
+<div class="assistLine"><button id="compile">按标签生成草稿</button><button id="addNegative">追加基础反向词</button></div>
+<p class="sub" id="parseNotes"></p>
+<div class="editorGrid">
+<section><h3>优化前</h3><p id="beforeText"></p></section>
+<section><h3>优化后 · 可直接改写</h3>
+<label>正向<textarea id="afterPos" maxlength="3000" spellcheck="false"></textarea></label>
+<label>反向<textarea id="afterNeg" maxlength="3000" spellcheck="false"></textarea></label></section></div>
+<p id="draftIssues" role="status"></p>
+<div class="assistLine editorFooter"><span id="applyHint"></span><button class="closeAction">取消</button><button id="applyPrompt" class="accent">应用草稿</button></div>
+</dialog>
 <dialog id="manual"><div class="row"><h2>第一次绘图</h2><button class="close" aria-label="关闭">×</button></div>
+<p>先用「智能优化」试用或复制示例。中文短语用逗号分开。检查人数、年龄、正反向和未识别词，修改标签后点「按标签生成草稿」，也可直接改写结果。应用后可撤销。标签规则不需要安装翻译包。</p>
+<p>「目标风格」影响建议和下一次优化。套用参数会调整尺寸、CFG 和步数。选「固定种子对比」和「快速预览」，先画原版，再应用优化画一张。保持其他参数相同，在最近作品中对比。退出预览再出正式图，尺寸变化会改变构图。</p>
 <p>只处理图片可双击 Start_Image.cmd，无需启动 ComfyUI。作品详情中可把原图送入九宫格、裁剪或批量转换。</p>
 <p>1　双击 Start_Firefly.cmd，等待本机服务就绪。点击右上角连接状态可检查服务和模型。</p>
 <p>2　选择预设和完整的 SDXL 类模型。模型名称来自本机 ComfyUI，不能仅凭文件名确认架构。面板不会自动下载模型或安装节点。风格和构图按钮会增删英文词。输入中文后可核对、修改英文预览，改动原文会重新翻译。关闭「中文自动翻译」可按原文绘图。</p>

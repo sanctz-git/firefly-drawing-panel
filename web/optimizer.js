@@ -16,7 +16,7 @@ const Optimizer = (() => {
     }
   }
   define('count',[
-    ['只有一个人|只有一人|一个人|一人|单人|单人照|solo|only one person|one person','solo'],
+    ["只有一个人|只有一人|一个人|一人|单人|单人照|solo|only one person|one person|there's only one person",'solo'],
     ['两个人|两人|双人|2人','two people'],['三人|三个人|3人','three people'],
     ['无人|没有人|没有人物|无人物|不要人物|no people','no humans'],['多人|人群','crowd']
   ]);
@@ -63,7 +63,8 @@ const Optimizer = (() => {
     const ratio=w/h;
     const wide=ratio>1.15, tall=ratio<.87;
     const size=wide?[1216,832]:tall?[832,1216]:[1024,1024];
-    const preview=wide?[832,576]:tall?[576,832]:[704,704];
+    const bounds=wide?[832,576]:tall?[576,832]:[704,704];
+    const preview=bounds.map((limit,i)=>Math.min(limit,Math.floor((i?h:w)/64)*64));
     return {...profile,key,alternative,size,preview,cfg:target==='semi' && key!=='unknown'?5.5:profile.cfg};
   }
 
@@ -103,13 +104,14 @@ const Optimizer = (() => {
     const neg=clean(negative);
     const desired=new Set([...split(pos).map(styleOf),target].filter(Boolean));
     const excluded=split(neg).map(styleOf).filter(Boolean);
-    if(typo.test(raw+' '+neg) || typo.test(clean(preview?.positive||'')) ||
+    if(typo.test(raw+' '+neg) || typo.test(clean(preview?.positive||'')+' '+clean(preview?.negative||'')) ||
        (/\d+\s*岁/.test(raw) && /\b\d{2,}\s*(?:girls|boys|women|men)\b/i.test(clean(preview?.positive||''))))
       notes.push('疑似年龄误译成人数。请核对英文，成年人物可写 adult woman aged 18。');
     if(preview && /写实/.test(raw) && /\bthe truth\b/i.test(clean(preview.positive)))
       notes.push('「写实」疑似误译为 The truth，建议改用 photorealistic。');
     if(parts.some(s=>deny.test(s)&&!absent.test(s))) notes.push('正向含否定句，建议把要排除的对象放到反向栏。');
-    if((single.test(pos)&&many.test(pos)) || (absent.test(pos)&&/单人|一个人|人物肖像|成年[男女]|solo|1girl|1boy|woman|man\b/i.test(pos)))
+    if(split(neg).some(s=>deny.test(s))) notes.push('反向中含否定句，可能造成双重否定，建议直接写要排除的内容。');
+    if((single.test(pos)&&many.test(pos)) || (absent.test(pos)&&/单人|一个人|人物肖像|成年[男女]|solo|1girl|1boy|\b(?:woman|man)\b/i.test(pos)))
       notes.push('主体数量互相矛盾，请统一单人、多人或无人。');
     if(/全身|full body/i.test(pos)&&/特写|半身|close-up|upper body/i.test(pos)) notes.push('全身与半身或特写冲突，请选一种景别。');
     if(desired.size>1) notes.push('正向包含不同风格，请确认是否需要混合。');
@@ -163,6 +165,12 @@ const Optimizer = (() => {
       const prefix=part.match(/^(只有一个人|一个人|一位|单人)\s*(?=(?:[0-9０-９]{1,3}\s*岁|成年[男女]))/);
       const s=prefix?part.slice(prefix[0].length):part;
       if(prefix) add('count','solo');
+      const mistake=s.match(/^(\d{2})\s+(girls|boys|women|men) of age$/i);
+      if(mistake && +mistake[1]>=18 && single.test(clean(positive))){
+        add('person',(/girls|women/i.test(mistake[2])?'adult woman':'adult man')+' aged '+mistake[1]);
+        notes.push('根据单人限定，将「'+s+'」暂按年龄理解，请核对。');
+        continue;
+      }
       const excluded=s.match(deny);
       if(excluded && !terms.has(s.toLowerCase())){
         const [key,value]=classify(excluded[1]);
@@ -180,7 +188,7 @@ const Optimizer = (() => {
     const person=groups.person[0]||'';
     if(solo && groups.person.length===1 && /^(adult )?(woman|man|girl|boy)\b/.test(person)){
       if(ill){
-        groups.count.unshift(/woman|girl/.test(person)?'1girl':'1boy');
+        if(!/\b1(?:girl|boy)\b/i.test(clean(positive))) groups.count.unshift(/woman|girl/.test(person)?'1girl':'1boy');
       }else{
         groups.count=[];
         groups.person[0]='one '+person;
