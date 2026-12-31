@@ -330,7 +330,7 @@ class Workspace:
             path = Path(tmp) / "upload"
             with path.open("wb") as out:
                 while length:
-                    data = handler.rfile.read(min(length, 256*1024))
+                    data = handler.read_body(min(length, 256*1024))
                     require(data, "文件传输中断。")
                     out.write(data)
                     length -= len(data)

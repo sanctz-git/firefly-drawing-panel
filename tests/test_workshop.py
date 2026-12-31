@@ -207,6 +207,12 @@ class TestWorkshop(unittest.TestCase):
         service.collect()
         self.call(result['url'], method='GET', status=404)
 
+    def test_rejected_small_uploads_return_http_errors(self):
+        payload = b'x' * 32768
+        for _ in range(12):
+            self.call('/preview', payload, {'url': 'file:///secret'}, status=400)
+            self.call('/preview', payload, changes={'X-Revision': '-1'}, status=409)
+
     def test_batch_rejects_replay_and_wrong_names(self):
         key = self.call('/begin')['id']
         cfg = dict(id=key, index=1, format='PNG', resize='keep')

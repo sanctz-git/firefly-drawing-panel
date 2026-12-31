@@ -342,7 +342,23 @@ class Panel(BaseHTTPRequestHandler):
         except OSError:
             return True
 
+    def read_body(self, length):
+        self.body_started = True
+        return self.rfile.read(length)
+
     def reply(self, data, mime='application/json; charset=utf-8', code=200):
+        # On Windows, closing with unread POST data can reset the connection
+        # before the client receives a validation error. Only drain small,
+        # unambiguous bodies that were rejected before reading began.
+        if code >= 400 and self.command == 'POST' and not self.body_started:
+            lengths = self.headers.get_all('Content-Length', [])
+            if (len(lengths) == 1 and re.fullmatch('[0-9]{1,5}', lengths[0])
+                    and 'Transfer-Encoding' not in self.headers):
+                self.connection.settimeout(.25)
+                try:
+                    self.read_body(int(lengths[0]))
+                except OSError:
+                    pass
         if not isinstance(data,bytes):
             data = json.dumps(data, ensure_ascii=True).encode()
         self.send_response(code)
@@ -374,16 +390,6 @@ class Panel(BaseHTTPRequestHandler):
 
     def handle_api(self, post):
         if not self.allowed(post):
-            # Drain small rejected requests before closing. Otherwise Windows
-            # can reset the connection before the client receives the 403.
-            lengths = self.headers.get_all('Content-Length', [])
-            if (post and len(lengths) == 1 and re.fullmatch('[0-9]{1,5}', lengths[0])
-                    and 'Transfer-Encoding' not in self.headers):
-                self.connection.settimeout(.25)
-                try:
-                    self.rfile.read(int(lengths[0]))
-                except OSError:
-                    pass
             return self.reply({'error': '仅允许本机面板访问。'}, code=403)
         if self.path.startswith('/workshop/'):
             if 'Transfer-Encoding' in self.headers:
@@ -421,7 +427,7 @@ class Panel(BaseHTTPRequestHandler):
             n = int(self.headers['Content-Length'])
             if not 2 <= n <= 131072:
                 raise Problem('请求长度无效。')
-            data = json.loads(self.rfile.read(n))
+            data = json.loads(self.read_body(n))
             if not isinstance(data, dict):
                 raise ValueError
             if self.path == '/check' and not data:
@@ -478,6 +484,7 @@ class Panel(BaseHTTPRequestHandler):
         self.reply({'error': '未知地址。'}, code=404)
 
     def route(self,post=False):
+        self.body_started = False
         try:
             self.handle_api(post)
         except Conflict as err:
