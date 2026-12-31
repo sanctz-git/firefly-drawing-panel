@@ -59,8 +59,13 @@ def validate(p, draft=False, custom=False):
             raise Problem(f'自定义尺寸的宽度和高度都必须是 {SIDE_STEP} 的倍数。')
     if width * height > MAX_PIXELS:
         raise Problem(f'总像素不能超过 {MAX_PIXELS:,}，请减小宽度或高度。')
-    if (p['preset'] not in ('portrait', 'wide', 'chibi') or
-            any(type(p[k]) is not int for k in ('steps', 'seed')) or
+    if p['preset'] not in ('portrait', 'wide', 'chibi'):
+        raise Problem('请检查绘图预设。')
+    validate_sampling(p, allow_empty=draft)
+
+
+def validate_sampling(p, allow_empty=False):
+    if (any(type(p[k]) is not int for k in ('steps', 'seed')) or
             not 1 <= p['steps'] <= 50 or not 0 <= p['seed'] <= 4294967295 or
             type(p['cfg']) not in (float, int) or not 1 <= p['cfg'] <= 12):
         raise Problem('请检查预设、步数（1–50）、CFG（1–12）及种子（0–4294967295）。')
@@ -68,7 +73,7 @@ def validate(p, draft=False, custom=False):
         value = p[key]
         if not isinstance(value, str) or len(value) > 3000 or re.search(r'[\0\ud800-\udfff]', value):
             raise Problem('每栏提示词最多 3000 字符，请检查是否含有无效字符。')
-    if not draft and not p['positive'].strip():
+    if not allow_empty and not p['positive'].strip():
         raise Problem('请填写画面描述。')
     for key in ('checkpoint', 'background'):
         value = p.get(key, '')
