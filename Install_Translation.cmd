@@ -4,7 +4,7 @@ cd /d "%~dp0" || exit /b 1
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PYLAUNCHER_ALLOW_INSTALL="
 set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
-title Firefly Workbench 1.3.0 - Offline Translation
+title Firefly Workbench 1.3.1 - Offline Translation
 set "REUSE="
 if /i "%~1"=="--reuse" set "REUSE=--reuse"
 if defined REUSE echo Checking the trusted adjacent FireflyDrawingPanel-1.1.1 installation.
