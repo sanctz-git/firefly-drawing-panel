@@ -61,6 +61,45 @@ def decode(data, mask_size=None):
         raise Problem('图片损坏或超出编辑限制。') from exc
 
 
+def read_draft(body, previous):
+    """A bounded, in-memory draft. Never accept paths, workflow graphs or browser HTML."""
+    require(4 < len(body) <= MAX_BODY)
+    length, = struct.unpack_from('>I', body)
+    require(0 < length <= MAX_META and 4+length <= len(body))
+    meta = json.loads(body[4:4+length])
+    require(isinstance(meta, dict) and set(meta) == {'revision', 'version', 'size', 'settings', 'batch'})
+    size, settings = meta['size'], meta['settings']
+    require(type(size) is int and 0 <= size <= MAX_SOURCE)
+    require(meta['batch'] is None or isinstance(meta['batch'], str) and re.fullmatch('[a-f0-9]{32}', meta['batch']))
+    keys = 'mode intent model style positive negative seed steps cfg count denoise feather left top right bottom brush tool'
+    require(isinstance(settings, dict) and set(settings) == set(keys.split()))
+    require(all(isinstance(v, str) and len(v) <= 2400 for v in settings.values()))
+    require(settings['mode'] in ('style', 'paint', 'fill', 'expand') and
+            settings['intent'] in ('add', 'replace', 'remove') and
+            settings['tool'] in ('brush', 'erase', 'rect', 'lasso', 'pan'))
+    start = 4+length
+    require(start+size <= len(body))
+    if size:
+        src = decode(body[start:start+size])
+        original, dims = png(src), src.size
+    else:
+        require(previous is not None, '草稿已清除，请刷新编辑器。')
+        original, dims = previous[0:2]
+    mask = body[start+size:]
+    if mask:
+        mask = png(decode(mask, dims))
+    else:
+        require(not size and previous is not None)
+        mask = previous[2]
+    return original, dims, mask, settings, meta['batch']
+
+
+def draft_bytes(draft):
+    src, _, mask, settings, batch = draft
+    header = json.dumps(dict(size=len(src), settings=settings, batch=batch)).encode()
+    return struct.pack('>I', len(header)) + header + src + mask
+
+
 def validate_edit(p):
     require(isinstance(p, dict) and set(p) == set(
         'preset width height checkpoint steps cfg seed positive negative mode denoise feather edges digest'.split()))

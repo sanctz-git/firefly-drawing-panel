@@ -66,10 +66,17 @@
 <details><summary>采样设置 · DPM++ 2M / Karras</summary><div class="line"><label>步数<input type="number" id="steps" min="1" max="36" value="22"></label><label>CFG<input type="number" id="cfg" min="1" max="12" step="0.5" value="6"></label></div></details>
 </fieldset>
 <footer>
+<div class="line draftLine"><span id="draftStatus" role="status"></span>
+<button id="saveEdit" hidden>保存草稿</button><button id="dropEdit" hidden>丢弃</button></div>
 <p id="message" role="status"></p>
 <button id="run" class="primary" disabled>生成 1 张</button><button id="cancel" hidden>取消本批</button>
 <p>仅本机处理 · 候选逐张进入画廊，接受后更换底图。原始文件始终保留。编辑会临时写入本机图片和蒙版。</p>
 </footer></aside>
 </main>
+<dialog id="resumeEdit" aria-labelledby="resumeTitle">
+<h2 id="resumeTitle">恢复上次编辑？</h2>
+<p id="resumeInfo">可恢复底图、蒙版和参数。只查询已有任务，不会重新生成。草稿仅保留在本机面板内存中，退出面板后释放。</p>
+<div class="line"><button id="discardEdit">丢弃草稿</button><button class="primary tail" id="recoverEdit">恢复编辑</button></div>
+</dialog>
 <dialog id="library"><div class="line"><h2>从画廊导入</h2><button id="close" class="tail">关闭</button></div><div id="cards"></div><div class="line"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></dialog>
 </body></html>

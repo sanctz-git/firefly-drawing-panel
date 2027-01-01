@@ -28,6 +28,7 @@ from firefly_state import Conflict, Store, identifier, output_file, checked
 VERSION = '1.3.1'
 HOST = '127.0.0.1'
 COMFY = firefly_paths.port()
+REUSE_ROOT = None
 WEB = HERE / 'web'
 DATA = HERE / '.firefly-data'
 STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
@@ -65,6 +66,8 @@ def short_error(data):
 
 def api(path, payload=None, png=False, deadline=None, routes=None):
     """No external addresses, environment proxies, redirects or blind POST retries."""
+    if REUSE_ROOT is not None and path != '/system_stats' and (payload is not None or png):
+        system_info()
     budget = 25 if png else 12 if payload else 5
     deadline = deadline or time.monotonic() + budget
     # Resolve the legacy prefix on a read-only call before sending /prompt.
@@ -129,6 +132,9 @@ def system_info():
     system = api('/system_stats').get('system')
     if not isinstance(system, dict):
         raise Problem('未收到有效的 ComfyUI 系统信息，请检查端口。')
+    if REUSE_ROOT is not None and firefly_paths._absolute(
+            firefly_paths._arguments(system).get('main'), output=True) != REUSE_ROOT/'main.py':
+        raise Problem('端口中的 ComfyUI 与所选安装目录不符，拒绝读取或提交。')
     return system
 
 
@@ -424,7 +430,7 @@ class Panel(BaseHTTPRequestHandler):
                 self.headers.get('Sec-Fetch-Site','none') in ('same-origin','none') and
                 (not post or self.headers.get_all('X-Firefly')==['1'] and
                  self.headers.get_content_type()==('application/octet-stream' if
-                    self.path.startswith('/workshop/') or self.path in ('/edit/source','/edit/enqueue')
+                    self.path.startswith('/workshop/') or self.path in ('/edit/source','/edit/enqueue','/edit/draft')
                     else 'application/json')))
 
     def handle_edit(self, length):
@@ -437,6 +443,14 @@ class Panel(BaseHTTPRequestHandler):
             body = self.read_body(length)
             if len(body) != length:
                 raise Problem('编辑图片接收不完整。')
+            if self.path == '/edit/draft':
+                n = int.from_bytes(body[:4], 'big')
+                if not 0 < n <= editor.MAX_META or n+4 > len(body):
+                    raise Problem('编辑草稿参数无效。')
+                meta = json.loads(body[4:4+n])
+                if not isinstance(meta, dict):
+                    raise Problem('编辑草稿参数无效。')
+                return self.reply(store.update_editor(meta.get('revision'), meta.get('version'), body))
             if self.path == '/edit/source':
                 return self.reply(editor.png(editor.decode(body)), 'image/png')
             meta, p, src, mask = editor.unpack(body)
@@ -488,13 +502,22 @@ class Panel(BaseHTTPRequestHandler):
             if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
                 raise Problem('请求长度无效。')
             n = int(self.headers['Content-Length'])
-            if self.path in ('/edit/source', '/edit/enqueue'):
+            if self.path in ('/edit/source', '/edit/enqueue', '/edit/draft'):
                 return self.handle_edit(n)
             if not 2 <= n <= 131072:
                 raise Problem('请求长度无效。')
             data = json.loads(self.read_body(n))
             if not isinstance(data, dict):
                 raise ValueError
+            if self.path == '/edit/discard' and set(data) == {'revision', 'version'}:
+                return self.reply(store.update_editor(**data))
+            if self.path == '/edit/restore' and set(data) == {'revision', 'version'}:
+                draft = store.editor_snapshot(**data)
+                if draft is None:
+                    raise Problem('没有可恢复的编辑草稿。')
+                packet = editor.draft_bytes(draft)
+                store.editor_snapshot(**data)
+                return self.reply(packet, 'application/octet-stream')
             if self.path == '/edit/models' and not data:
                 root = editor.installation(system_info())
                 return self.reply({'models': editor.models(inspect_api(), root)})

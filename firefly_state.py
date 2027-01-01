@@ -126,6 +126,9 @@ class Store:
         self.warning = self.connection = ''
         self.enabled = True
         self.draft = self.active = None
+        # Deliberately absent from state.json, even with history enabled.
+        self.editor_draft = None
+        self.editor_version = 0
         self.position = None
         self.art_version = 0
         self.library, self.pending, self.failed = [], [], []
@@ -236,7 +239,26 @@ class Store:
         with self.lock:
             return dict(enabled=self.enabled, revision=self.revision, warning=self.warning,
                         active=public(self.active), draft=self.draft,
+                        editorDraft=self.editor_draft is not None, editorVersion=self.editor_version,
                         history=[public(item) for item in self.history])
+
+    def editor_snapshot(self, revision, version):
+        with self.lock:
+            self.current(revision)
+            if not self.enabled:
+                raise Problem('隐私模式不保存编辑草稿。')
+            if type(version) is not int or version != self.editor_version:
+                raise Problem('另一页面已更新或丢弃草稿，未覆盖。请刷新后查看。')
+            return self.editor_draft
+
+    def update_editor(self, revision, version, body=None):
+        previous = self.editor_snapshot(revision, version)
+        draft = editor.read_draft(body, previous) if body is not None else None
+        with self.lock:
+            self.editor_snapshot(revision, version)
+            self.editor_draft = draft
+            self.editor_version += 1
+            return dict(version=self.editor_version)
 
     def current(self, revision):
         if type(revision) is not int or revision != self.revision:
@@ -275,6 +297,8 @@ class Store:
             if clear or enabled != self.enabled:
                 self.commit(force=True, enabled=enabled, library=[], draft=None, used=[], batches={},
                             paused=False, failed=[], finished={}, connection='')
+                self.editor_draft = None
+                self.editor_version += 1
                 self.revision += 1
             return self.snapshot()
 

@@ -150,6 +150,40 @@ class Ledger(unittest.TestCase):
         meta, p, src, mask = ed.unpack(body or self.body)
         return self.store.enqueue(**meta, p=p, confirm=True, port=8188, edit_data=(src, mask))
 
+    def draft_packet(self, size=(124,130)):
+        raw = ed.png(ed.Image.new('RGBA', (124,130), 'blue'))
+        mask = ed.png(ed.Image.new('L', size, 150))
+        fields = 'model style positive negative seed steps cfg count denoise feather left top right bottom brush'
+        settings = dict.fromkeys(fields.split(), 'private-draft')
+        settings.update(mode='fill', intent='replace', tool='lasso')
+        header = json.dumps(dict(revision=self.store.revision, version=0, size=len(raw),
+                                 settings=settings, batch=None)).encode()
+        return struct.pack('>I',len(header)) + header + raw + mask
+
+    def test_draft_mask_version_and_discard(self):
+        s, rev = self.store, self.store.revision
+        self.assertRaises(Problem, s.update_editor, rev, 0, self.draft_packet((100,110)))
+        s.update_editor(rev, 0, self.draft_packet())
+        draft = s.editor_snapshot(rev, 1)
+        self.assertEqual(ed.decode(draft[2], draft[1]).getextrema(), (150,150))
+        self.assertNotIn('private-draft', json.dumps(s.snapshot()))
+        self.assertFalse(any(b'private-draft' in f.read_bytes() for f in self.data.rglob('*') if f.is_file()))
+        self.assertRaises(Problem, s.update_editor, rev, 0)
+        s.update_editor(rev, 1)
+        self.assertIsNone(s.editor_snapshot(rev, 2))
+        self.assertRaises(Problem, s.update_editor, rev, 0, self.draft_packet())
+
+    def test_privacy_during_draft_decode(self):
+        s, rev = self.store, self.store.revision
+        read = ed.read_draft
+        def clear_while_reading(*args):
+            s.privacy(False, True, rev)
+            return read(*args)
+        with patch.object(ed, 'read_draft', clear_while_reading):
+            self.assertRaises(Problem, s.update_editor, rev, 0, self.draft_packet())
+        self.assertIsNone(s.editor_draft)
+        self.assertRaises(Problem, s.editor_snapshot, s.revision, s.editor_version)
+
     def test_replay_and_conflict(self):
         self.assertEqual(self.enqueue(), self.enqueue())
         self.assertEqual([r['p']['seed'] for r in self.store.pending], [123,124,125])

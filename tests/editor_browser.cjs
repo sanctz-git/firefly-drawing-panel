@@ -110,6 +110,12 @@ const base='http://127.0.0.1:'+process.argv[2];
     await page.click('#editTab');
     assert.equal(page.context().pages().length,1);
     await page.keyboard.press('b');
+    for(let i=0;i<6;i++){
+      await click('base');
+      assert.equal(await editor.locator('[data-tool]:disabled').count(),0);
+      await editor.locator('#candidates button').first().click();
+      assert.equal(await editor.locator('[data-tool]:disabled').count(),4);
+    }
     await click('base');
     assert.equal(await editor.locator('[data-tool=lasso]').getAttribute('aria-pressed'),'true');
     assert.equal(await editor.locator('[data-tool]:disabled').count(),0);

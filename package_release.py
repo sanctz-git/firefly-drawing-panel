@@ -6,7 +6,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 FILES = (
     'docs/editor.png', 'docs/edit-comparison.png',
-    'tests/editor_browser.cjs', 'tests/canvas.cjs',
+    'tests/editor_browser.cjs', 'tests/draft_browser.cjs', 'tests/canvas.cjs',
     'firefly_editor.py', 'tests/test_editor.py', 'tests/live_edit.py',
     'web/editor.html', 'web/editor.css', 'web/editor.js', 'web/canvas.js',
     'docs/Public-Portable-1.3.1.md', 'docs/optimizer.png', 'docs/测试报告.md',
@@ -26,7 +26,7 @@ FILES = (
 )
 
 
-def build(root=ROOT):
+def build(root=ROOT, destination_dir=None):
     version = (root / 'VERSION').read_text(encoding='ascii').strip()
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError('版本号无效')
@@ -41,10 +41,12 @@ def build(root=ROOT):
             if name.endswith(('.cmd', '.txt')):
                 data = data.replace(b'\n', b'\r\n')
         files[name] = data
-    destination = root / f'FireflyWorkbench-{version}.zip'
+    destination = (destination_dir or root) / f'FireflyWorkbench-{version}.zip'
     with zipfile.ZipFile(destination, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
-            archive.writestr('FireflyWorkbench/' + name, data)
+            entry = zipfile.ZipInfo('FireflyWorkbench/' + name)
+            entry.create_system = 0
+            archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
     return destination
 
 

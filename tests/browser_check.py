@@ -62,6 +62,11 @@ def main():
             subprocess.run(['node', str(ROOT/'tests/editor_browser.cjs'), str(server.server_port), str(png)],
                            env=dict(os.environ, TMP=temp, TEMP=temp), timeout=90, check=True)
             assert not panel.store.pending and len(mock.posts) == 2
+            subprocess.run(['node', str(ROOT/'tests/draft_browser.cjs'), str(server.server_port), str(png)],
+                           env=dict(os.environ, TMP=temp, TEMP=temp), timeout=100, check=True)
+            assert not store.enabled and store.editor_draft is None and not store.pending
+            assert b'private draft' not in store.path.read_bytes() and len(mock.posts) == 2
+            store.privacy(True, True, store.revision)
             mock.mode = 'reject_once'
             stop = threading.Event()
             worker = threading.Thread(target=panel.dispatch, args=(stop,), daemon=True)

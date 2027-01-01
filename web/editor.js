@@ -14,7 +14,7 @@
   const modes=all('[data-mode]'), intents=all('[data-intent]');
   const edgeIds=['left','top','right','bottom'];
   const notice=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('error',error);};
-  const desk=createDesk($,()=>notice('选区已更新，粉色区域将被重绘。'));
+  const desk=createDesk($,()=>{notice('选区已更新，粉色区域将被重绘。');scheduleDraft(true);});
   let revision, original, base, result, batch, busy=false, previous, page=1, loading=0;
   let mode='fill',intent='add',choices=[], translates=false;
   const local=()=>mode==='fill'||mode==='paint';
@@ -34,7 +34,7 @@
         if(res.status===409) invalidate();
         throw err;
       }
-      return await (res.headers.get('Content-Type').startsWith('image/')?res.blob():res.json());
+      return await (res.headers.get('Content-Type').startsWith('application/json')?res.json():res.blob());
     }finally{clearTimeout(timer);}
   }
   function invalidate(){
@@ -42,7 +42,9 @@
     parent.conflict({status:409});
   }
   function controls(){
-    const model=selected(), blocked=busy||!!batch;
+    const model=selected(), blocked=busy||!!batch||!revision||$('resumeEdit').open;
+    $('saveEdit').hidden=$('dropEdit').hidden=!draftEnabled||!base;
+    $('saveEdit').disabled=$('dropEdit').disabled=blocked;
     desk.lock(blocked);
     $('settings').disabled=blocked||!!result;
     $('file').disabled=$('gallery').disabled=$('pick').disabled=blocked;
@@ -111,7 +113,8 @@
       $('model').replaceChildren(...choices.map(c=>{
         const option=new Option(c.name,c.name);option.disabled=!c.kind;return option;
       }));
-      $('model').value=choices.find(c=>c.kind && c.name===current)?.name||choices.find(c=>c.kind)?.name||'';
+      $('model').value=desiredModel||choices.find(c=>c.kind && c.name===current)?.name||choices.find(c=>c.kind)?.name||'';
+      desiredModel='';
       notice(choices.some(c=>c.kind)?'本机模型已就绪。':'没有可核实的 SDXL 模型。');
     }catch(err){choices=[];notice(err.message,true);}
     finally{$('detect').disabled=false;controls();}
@@ -125,7 +128,7 @@
     busy=true;controls();
     try{
       const draft=translate?await request('translate',p,60000):Optimizer.render(Optimizer.parse(p,$('model').value).fields);
-      previous=p;setPrompts(draft);
+      previous=p;setPrompts(draft);scheduleDraft();
       if(draft.negative!==p.negative) $('negative').parentElement.open=true;
       notice('已更新草稿，请核对正反向提示词，可点「还原」。');
     }catch(err){notice(err.message,true);}
@@ -147,10 +150,10 @@
   function load(item){
     base=item;
     $('candidates').replaceChildren();
-    desk.load(item.image);preview(null);
+    desk.load(item.image);preview(null);scheduleDraft(true);
   }
   async function openFile(file){
-    if(!file||busy||batch) return;
+    if(!file||busy||batch||!revision||$('resumeEdit').open) return;
     if(file.size>16*1024*1024) return notice('文件超过 16 MiB。',true);
     busy=true;controls();notice('正在读取图片…');
     try{
@@ -175,7 +178,7 @@
     if(result.image.width===base.image.width && result.image.height===base.image.height){
       base=result;
       $('candidates').replaceChildren();
-      desk.replaceSource(base.image);preview(null);
+      desk.replaceSource(base.image);preview(null);scheduleDraft(true);
       notice('已更换底图，沿用原选区。需要新选区时点「清空」。');
     }else{
       load(result);
@@ -227,7 +230,7 @@
     $('candidates').append(b);
     if($('candidates').children.length===1) preview(item);
   }
-  function finish(text,error=false){batch=null;controls();notice(text,error);}
+  function finish(text,error=false){batch=null;controls();notice(text,error);scheduleDraft();}
   async function follow(current,initial){
     let data=initial, seen=new Set(), missed=false;
     while(batch===current){
@@ -278,7 +281,12 @@
       const meta=new TextEncoder().encode(JSON.stringify({revision,request_id,count:+$('count').value,p,size:base.blob.size}));
       const header=new DataView(new ArrayBuffer(4));header.setUint32(0,meta.length);
       const body=new Blob([header,meta,base.blob,...(mask?[mask]:[])]);
-      submitted=true;batch=request_id;notice('正在提交…');
+      batch=request_id;
+      if(draftEnabled){
+        scheduleDraft();
+        if(!await flushDraft()) throw Error('草稿尚未同步，未提交。请保存草稿，或丢弃后再试。');
+      }
+      submitted=true;notice('正在提交…');
       const data=await request('edit/enqueue',body);
       $('candidates').replaceChildren();
       $('count').value='1';
@@ -290,15 +298,121 @@
       }else finish(err.message,true);
     }finally{busy=false;controls();}
   };
+  // Serialize changes. Only send the full source when the base changes.
+  const draftFields=['model','style','positive','negative','seed','steps','cfg','count',
+    'denoise','feather','brush',...edgeIds];
+  let draftEnabled=false, draftVersion, draftTimer, dirty=false, maskDirty=false;
+  let savedBase=null, saving=null, pendingImport=null, desiredModel='';
+  function draftNote(text,error=false){
+    $('draftStatus').textContent=text;
+    $('draftStatus').classList.toggle('error',error);
+  }
+  function scheduleDraft(mask=false){
+    if(!draftEnabled||!base||!revision||$('resumeEdit').open)return;
+    dirty=true;maskDirty||=mask;
+    draftNote('草稿待保存…');
+    clearTimeout(draftTimer);
+    draftTimer=setTimeout(flushDraft,mask?40:160);
+  }
+  async function saveChanges(){
+    while(dirty && revision && draftEnabled){
+      const item=base, includeSource=savedBase!==item, includeMask=maskDirty||includeSource;
+      dirty=maskDirty=false;
+      try{
+        const settings=Object.fromEntries(draftFields.map(id=>[id,$(id).value]));
+        Object.assign(settings,{mode,intent,tool:desk.tool()});
+        const meta=new TextEncoder().encode(JSON.stringify({revision,version:draftVersion,settings,
+          batch:batch||null,size:includeSource?item.blob.size:0}));
+        const head=new DataView(new ArrayBuffer(4));head.setUint32(0,meta.length);
+        const mask=includeMask?await desk.exportMask():null;
+        const body=new Blob([head,meta,...(includeSource?[item.blob]:[]),...(mask?[mask]:[])]);
+        const response=await request('edit/draft',body);
+        draftVersion=response.version;savedBase=item;
+      }catch(err){
+        dirty=true;maskDirty||=includeMask;
+        draftNote('保存失败 · '+err.message,true);
+        return false;
+      }
+    }
+    draftNote('草稿已保存 · 仅本次面板');
+    return true;
+  }
+  function flushDraft(){
+    clearTimeout(draftTimer);
+    if(!saving && dirty) saving=saveChanges().finally(()=>{saving=null;});
+    return saving||Promise.resolve(true);
+  }
+  $('settings').addEventListener('input',()=>scheduleDraft());
+  $('settings').addEventListener('click',e=>{
+    if(e.target.closest('[data-mode],[data-intent],#dice,#restore')) scheduleDraft();
+  });
+  $('brush').addEventListener('input',()=>scheduleDraft());
+  $('tools').addEventListener('click',()=>scheduleDraft());
+  $('saveEdit').onclick=()=>{scheduleDraft();flushDraft();};
+  window.addEventListener('blur',flushDraft);
+  window.addEventListener('beforeunload',e=>{
+    if(draftEnabled&&(dirty||saving)){flushDraft();e.preventDefault();e.returnValue=true;}
+  });
+  $('resumeEdit').oncancel=e=>e.preventDefault();
+  function resumeError(err){
+    if($('resumeEdit').open)$('resumeInfo').textContent=err.message;
+    else draftNote(err.message,true);
+  }
+  async function discard(){
+    if(busy||batch||!revision)return;
+    busy=true;controls();clearTimeout(draftTimer);
+    try{
+      if(saving)await saving;
+      const data=await request('edit/discard',{revision,version:draftVersion});
+      draftVersion=data.version;dirty=maskDirty=false;savedBase=null;
+      $('resumeEdit').close();
+      draftNote('草稿已丢弃');
+      // An explicit discard removes all local image references, including undo history.
+      if(base){location.reload();return;}
+    }catch(err){resumeError(err);return;}
+    finally{busy=false;controls();}
+    if(pendingImport) await importTicket(pendingImport);
+  }
+  $('discardEdit').onclick=discard;
+  $('dropEdit').onclick=()=>{if(confirm('丢弃本次底图、蒙版和编辑参数？已生成的作品保留。'))discard();};
+  $('recoverEdit').onclick=async()=>{
+    if(busy||!revision)return;
+    busy=true;controls();
+    try{
+      const packet=await request('edit/restore',{revision,version:draftVersion});
+      const start=4+new DataView(await packet.slice(0,4).arrayBuffer()).getUint32(0);
+      const {size,settings,batch:prior}=JSON.parse(await packet.slice(4,start).text());
+      const item=await decode(packet.slice(start,start+size,'image/png'));
+      const mask=await createImageBitmap(packet.slice(start+size,packet.size,'image/png'));
+      desiredModel=choices.length?'':settings.model;
+      for(const id of draftFields)$(id).value=settings[id];
+      $('diameter').textContent=$('brush').value;
+      mode=settings.mode;intent=settings.intent;
+      original=savedBase=item;load(item);
+      desk.restoreMask(mask,settings.tool);mask.close();
+      $('resumeEdit').close();pendingImport=null;
+      draftNote('已恢复 · 仅本次面板');
+      notice('已恢复底图、蒙版和参数。撤销从此次恢复后开始。');
+      if(prior){batch=prior;$('count').value='1';follow(prior);}
+    }catch(err){resumeError(err);}
+    finally{busy=false;controls();}
+  };
+
   async function init(){
     random();modeUI();
     try{
       const state=await request('state');
       revision=state.revision;
+      draftEnabled=state.enabled;
+      draftVersion=state.editorVersion;
+      draftNote(draftEnabled?'刷新可恢复 · 退出面板后释放':'隐私模式 · 不保存编辑草稿');
+      if(draftEnabled&&state.editorDraft) $('resumeEdit').showModal();
+      controls();
       translates=state.translation.ready;
       $('translate').title=state.translation.message;
       await detect();
       window.importWork=async ticket=>{
+        if($('resumeEdit').open){pendingImport=ticket;return;}
         if(busy||batch) return notice('编辑任务尚未结束，请稍后再从画廊导入。',true);
         if(base && !confirm('用画廊作品替换当前底图？这会清空当前蒙版和撤销记录。')) return;
         await importTicket(ticket);

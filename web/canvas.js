@@ -199,7 +199,7 @@ function createDesk($, changed) {
     if(drag?.id===e.pointerId){drag=null;rebuild();}
   };
   window.addEventListener('keydown',e=>{
-    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('library').open) return;
+    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('library').open||$('resumeEdit').open) return;
     const key=e.key.toLowerCase();
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){
@@ -228,6 +228,18 @@ function createDesk($, changed) {
       source=image;result=null;drag=null;history=[];future=[];baseline=null;show=true;
       mask.width=image.width;mask.height=image.height;
       $('empty').hidden=true;select('brush');fit();
+    },
+    tool:()=>tool,
+    restoreMask(image,next){
+      if(image.width!==mask.width||image.height!==mask.height) throw Error('草稿选区尺寸不符。');
+      ink.drawImage(image,0,0);
+      baseline=ink.getImageData(0,0,mask.width,mask.height);
+      const pixels=baseline.data;
+      for(let i=0;i<pixels.length;i+=4){
+        pixels[i+3]=pixels[i];pixels[i]=255;pixels[i+1]=84;pixels[i+2]=139;
+      }
+      history=[{kind:'bitmap'}];future=[];show=true;
+      rebuild();select(next);
     },
     replaceSource(image){
       // Same pixel grid. Keep the mask, history, tool and camera intact.
