@@ -117,6 +117,15 @@ def translation(archives, root, files):
     files['ready'] = [len(ready), hashlib.sha256(ready).hexdigest()]
 
 
+def local_file(path):
+    for parent in (path, *path.parents):
+        if getattr(parent.lstat(), 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError('不允许链接或联接点 '+str(parent))
+    if not path.is_file() or path.resolve() != path:
+        raise ValueError('来源不是普通文件 '+str(path))
+    return path
+
+
 def models(folder, root, manifest, files):
     for target, expected in manifest['models'].items():
         path = root/safe_name(target)
@@ -127,7 +136,11 @@ def models(folder, root, manifest, files):
                 if part['target'] != target:
                     continue
                 h = hashlib.sha256()
-                with (folder/safe_name(part['name'])).open('rb') as src:
+                key = safe_name(part['name'])
+                file = Path(folder[key]) if isinstance(folder, dict) else folder/key
+                if file.name != key or local_file(file).stat().st_size != part['bytes']:
+                    raise ValueError('模型卷路径或长度不符 '+key)
+                with file.open('rb') as src:
                     while chunk := src.read(4 << 20):
                         dst.write(chunk)
                         h.update(chunk)
@@ -139,7 +152,7 @@ def models(folder, root, manifest, files):
         files[target] = actual
 
 
-def assemble(folder, cache, work, manifest_hash):
+def assemble(folder, work, manifest_hash, reuse=None, port=None):
     mp = folder/'Public-Portable.json'
     if digest(mp) != manifest_hash:
         raise ValueError('清单已变化')
@@ -148,19 +161,32 @@ def assemble(folder, cache, work, manifest_hash):
     check(app, manifest['app'])
     root = work/'assembled'
     root.mkdir()
-    source = work/'ComfyUI_windows_portable'
+    source = Path(reuse) if reuse else work/'ComfyUI_windows_portable'
     if Path(sys.executable).resolve() != source/PY/'python.exe':
         raise ValueError('解释器路径不符')
-    print('核对并安装官方运行组件，请保留窗口。', flush=True)
-    files = runtime(source, root)
-    print('运行时清单核验通过', len(files), flush=True)
-    archives = {}
-    for pin in manifest['upstream']:
-        if pin['id'] != 'comfy':
-            p = cache/safe_name(pin['name'])
-            check(p, pin)
-            archives[pin['id']] = p
-    translation(archives, root, files)
+    files = {}
+    if reuse:
+        local_file(source/'ComfyUI/main.py')
+        if not 1 <= int(port) <= 65535:
+            raise ValueError('端口无效')
+        config = json.dumps(dict(root=str(source/'ComfyUI'), port=int(port))).encode()
+        name = 'Workbench/.firefly-local.json'
+        (root/'Workbench').mkdir()
+        with (root/name).open('xb') as output:
+            output.write(config)
+        files[name] = [len(config), hashlib.sha256(config).hexdigest()]
+    else:
+        inputs = json.loads(local_file(work/'inputs.json').read_bytes().decode('utf-8-sig'))
+        print('核对并安装官方运行组件，请保留窗口。', flush=True)
+        files = runtime(source, root)
+        print('运行时清单核验通过', len(files), flush=True)
+        archives = {}
+        for pin in manifest['upstream']:
+            if pin['id'] != 'comfy':
+                p = local_file(Path(inputs[pin['name']]))
+                check(p, pin)
+                archives[pin['id']] = p
+        translation(archives, root, files)
     with zipfile.ZipFile(app) as z:
         entries = {item.filename: item for item in members(z)}
         if set(entries) != set(manifest['payload']):
@@ -170,7 +196,8 @@ def assemble(folder, cache, work, manifest_hash):
                 unpack(z, entry, root, name, files)
                 if files[name] != manifest['payload'][name]:
                     raise ValueError(name)
-    models(folder, root, manifest, files)
+    if not reuse:
+        models(inputs, root, manifest, files)
     actual = {str(p.relative_to(root).as_posix()) for p in root.rglob('*') if p.is_file()}
     if actual != set(files):
         raise ValueError('未登记文件或缺少组件')
@@ -180,4 +207,4 @@ def assemble(folder, cache, work, manifest_hash):
 
 
 if __name__ == '__main__':
-    assemble(*(Path(s).resolve() for s in sys.argv[1:4]), sys.argv[4].lower())
+    assemble(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3].lower(), *sys.argv[4:])

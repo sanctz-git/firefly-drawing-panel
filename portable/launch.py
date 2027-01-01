@@ -1,4 +1,5 @@
-"""Portable-only entry. No scanning, reuse, installs or external listeners."""
+"""Portable-only entry. Only reuse a service when explicitly configured."""
+import json
 import os
 from pathlib import Path
 import runpy
@@ -22,8 +23,8 @@ def local_only(event, args):
             raise PermissionError('Portable 只允许本机连接')
 
 
-def isolate():
-    if HOME.drive.upper() == 'C:' or Path(sys.executable).resolve() != HOME/'python_embeded/python.exe':
+def isolate(reuse=False):
+    if HOME.drive.upper() == 'C:' or (not reuse and Path(sys.executable).resolve() != HOME/'python_embeded/python.exe'):
         raise ValueError('请从数据盘使用随包启动器。')
     for name in ('FIREFLY_PYTHON', 'FIREFLY_COMFY_PYTHON', 'PYTHONPATH', 'PYTHONHOME',
                  'HF_TOKEN', 'HUGGING_FACE_HUB_TOKEN', 'CUDA_VISIBLE_DEVICES'):
@@ -101,6 +102,27 @@ def serve():
                 proc.wait(timeout=20)
 
 
+def reuse_panel():
+    # A side-by-side update only talks to the explicitly selected, running service.
+    config = json.loads((APP/'.firefly-local.json').read_bytes())
+    root = Path(config['root'])
+    if root.parent/'python_embeded/python.exe' != Path(sys.executable).resolve():
+        raise ValueError('工作台与指定的解释器目录不符。')
+    sys.path.insert(0, str(APP))
+    import panel
+    import firefly_translation as tr
+    if panel.COMFY != config['port']:
+        raise ValueError('复用端口配置不符。')
+    panel.REUSE_ROOT = root
+    try:
+        panel.system_info()
+    except panel.Problem as exc:
+        raise ValueError(f'请先启动 {root} 的原服务（端口 {panel.COMFY}），再启动新版工作台。{exc}') from exc
+    if tr.complete(root.parent, Path(sys.executable)):
+        tr.BASE, tr.PYTHON = root.parent, Path(sys.executable)
+    panel.main()
+
+
 def backend():
     script = str(COMFY/'main.py')
     sys.argv = [script, '--listen', '127.0.0.1', '--port', str(PORT), '--offline', '--disable-auto-launch',
@@ -110,12 +132,13 @@ def backend():
 
 
 if __name__ == '__main__':
-    isolate()
+    reuse = sys.argv[1:] == ['--reuse']
+    isolate(reuse)
     if sys.argv[1:] == ['--backend']:
         backend()
     else:
         try:
-            serve()
+            reuse_panel() if reuse else serve()
         except KeyboardInterrupt:
             pass
         except Exception as exc:

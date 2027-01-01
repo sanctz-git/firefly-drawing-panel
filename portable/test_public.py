@@ -59,7 +59,7 @@ class PublicTests(unittest.TestCase):
             self.assertFalse(name.endswith(('.whl', '.7z', '.argosmodel', '.dll', '.exe', '.pyd', '.bin', '.pt')))
             self.assertNotIn('zh_en/', name)
             self.assertNotIn('runtime-', name)
-        self.assertEqual(len(build.payload_names()), 51)
+        self.assertEqual(len(build.payload_names()), 52)
 
     def test_extra_cache_blocks_release(self):
         (self.root/'leak.whl').touch()
@@ -112,7 +112,8 @@ class PublicTests(unittest.TestCase):
         app = self.root/build.APP
         app.write_bytes(b'dummy')
         index = self.root/build.INDEX
-        build.dump(index, dict(parts=[build.pin(f)], app=build.pin(app), notices=[], upstream=[]))
+        build.dump(index, dict(parts=[dict(build.pin(f), url=reuse_plan.SOURCE+f.name)],
+                               app=build.pin(app), notices=[], upstream=[]))
         (self.root/build.PS).write_bytes(build.installer(index))
         return f
 
@@ -124,6 +125,32 @@ class PublicTests(unittest.TestCase):
         self.assertNotEqual(powershell(self.root, build.PS, '-VerifyOnly').returncode, 0)
         f.unlink()
         self.assertNotEqual(powershell(self.root, build.PS, '-VerifyOnly').returncode, 0)
+
+    def test_read_only_old_volume_and_offline_validation(self):
+        f = self.prep()
+        folder = self.root/'旧版'
+        folder.mkdir()
+        old = f.rename(folder/f.name)
+        args = (self.root, build.PS, '-VerifyOnly', '-PartsDir', str(folder))
+        self.assertEqual(powershell(*args).returncode, 0)
+        self.assertFalse(f.exists())
+        old.write_bytes(b'corrupt')
+        self.assertNotEqual(powershell(*args).returncode, 0)
+        self.assertEqual(old.read_bytes(), b'corrupt')
+        self.assertFalse((self.root/'.public-cache-1.3.1').exists())
+
+    def test_reject_non_local_paths_and_unlisted_fetch(self):
+        self.prep()
+        for path in ('../private', r'\\server\share', str(self.root/'x'/ '..'), str(self.root)+':stream'):
+            self.assertNotEqual(powershell(self.root, build.PS, '-VerifyOnly', '-PartsDir', path).returncode, 0)
+        self.assertNotEqual(powershell(self.root, build.PS, '-FetchPart', 'other.part01').returncode, 0)
+
+    def test_refused_terms_never_create_cache(self):
+        self.prep()
+        (self.root/'PUBLIC-NOTICE.md').write_bytes((HERE/'PUBLIC-NOTICE.md').read_bytes())
+        result = powershell(self.root, build.PS, '-FetchPart', 'fixture.part01', stdin=b'NO\n')
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse((self.root/'.public-cache-1.3.1').exists())
 
     def test_manifest_substitution(self):
         self.prep()
@@ -177,7 +204,7 @@ class PublicTests(unittest.TestCase):
         with HTTPServer(('127.0.0.1', 0), Handler) as server:
             ps = (HERE/'public_install.ps1').read_text(encoding='utf-8')
             funcs = ps[ps.index('function Assert-LocalEntry'):ps.index('if ($root -notmatch')]
-            code = ("$ErrorActionPreference='Stop'\n$system=Join-Path $env:SystemRoot 'System32'\n"
+            code = ("$ErrorActionPreference='Stop'\n$Offline=$false\n$system=Join-Path $env:SystemRoot 'System32'\n"
                     +funcs.replace("'=https'", "'=http'")+
                     "Receive-PinnedFile @{name='test.bin';bytes="+str(len(payload))+";sha256='"
                     +hashlib.sha256(payload).hexdigest()+"'} $PSScriptRoot 'http://127.0.0.1:"

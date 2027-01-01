@@ -10,7 +10,11 @@ if /i "%CD:~0,2%"=="C:" (
 set "TEMP=%CD%\tmp"
 set "TMP=%TEMP%"
 if not exist "tmp" mkdir "tmp"
-"python_embeded\python.exe" -I -B -X utf8 "launch.py"
+if exist "python_embeded\python.exe" (
+    "python_embeded\python.exe" -I -B -X utf8 "launch.py"
+) else (
+    "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "reuse.ps1"
+)
 set "rc=%errorlevel%"
 if not "%rc%"=="0" pause
 popd

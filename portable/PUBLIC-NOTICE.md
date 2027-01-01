@@ -1,6 +1,6 @@
-# 萤火工作台 1.3.0 Public Portable · 首次需要联网
+# 萤火工作台 1.3.1 Public Portable · 本地优先
 
-Windows x64，需要支持 CUDA 13 的 NVIDIA 驱动。Lite 1.3.0 供已有运行环境的用户使用。本版首次从 GitHub、Argos、PyPI 拉取约 1.93 GiB 官方文件。初始化完成后双击 FireflyPublic 内 Start_Portable.cmd 即可离线运行。
+Windows x64，需要支持 CUDA 13 的 NVIDIA 驱动。Lite 1.3.1 供已有运行环境的用户使用。本版只发布应用和安装器。完整安装需 v1.3.0 的 13 个模型卷及约 1.93 GiB 上游组件。优先核对已有文件，缺少部分联网下载。只更新应用时复用已信任的旧服务。初始化完成后双击 FireflyPublic 内 Start_Portable.cmd 即可离线运行。
 
 ## 随包内容和约束
 
